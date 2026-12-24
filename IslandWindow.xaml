@@ -66,8 +66,9 @@
             </StackPanel>
 
             <!-- 控制 -->
-            <ScrollViewer x:Name="PControl" VerticalScrollBarVisibility="Auto" MaxHeight="330"><StackPanel>
-              <Border Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="8,6">
+            <ScrollViewer x:Name="PControl" VerticalScrollBarVisibility="Auto" MaxHeight="330"><StackPanel x:Name="LCtl">
+              <!-- 順序、間隔和要不要顯示都由 ArrangeControl 決定 -->
+              <Border x:Name="LSound" Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="8,6">
                 <StackPanel>
                   <DockPanel>
                     <Button x:Name="VMute" DockPanel.Dock="Left" Style="{StaticResource IconBtn}"/>
@@ -79,13 +80,14 @@
                     <TextBlock x:Name="LText" DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <c:SlideBar x:Name="LBar" Margin="8,0,4,0" Min="5" Step="5"/>
                   </DockPanel>
-                  <StackPanel x:Name="LBlue"/>
                 </StackPanel>
               </Border>
-              <WrapPanel x:Name="LScene" Margin="0,8,0,-4"/>
-              <WrapPanel x:Name="LMacro" Margin="0,4,0,-4" Visibility="Collapsed"/>
-              <UniformGrid x:Name="LQuick" Columns="5" Margin="-3,6,-3,0"/>
-              <UniformGrid x:Name="LShort" Columns="6" Margin="-3,4,-3,0"/>
+              <WrapPanel x:Name="LBlue"/>
+              <WrapPanel x:Name="LScene"/>
+              <WrapPanel x:Name="LMacro"/>
+              <UniformGrid x:Name="LQuick" Columns="5"/>
+              <UniformGrid x:Name="LShort" Columns="6"/>
+              <TextBlock x:Name="LNone" Text="這一頁的區塊都藏起來了，可以在「設定 › 頁面」打開" FontSize="12.5" Foreground="{DynamicResource Dim}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,18"/>
             </StackPanel></ScrollViewer>
 
             <!-- 音量 -->

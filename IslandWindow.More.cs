@@ -249,10 +249,11 @@ public partial class IslandWindow
         LBlue.Children.Clear();
         foreach (var d in blue.Items)
         {
-            var p = new DockPanel { Height = 30 }; p.Children.Add(new TextBlock { Text = d.Audio ? "\uE7F6" : "\uE702", FontFamily = (FontFamily)FindResource("Ico"), FontSize = 15, Width = 36, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Paint.Cyan });
-            var t = Txt(d.Battery >= 0 ? $"{d.Battery}%" : "沒有回報電量", d.Battery >= 0 ? 13 : 11.5, d.Battery < 0 ? Paint.Dim : d.Battery <= 20 ? Paint.Red : Paint.Green, d.Battery >= 0); t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new(8, 0, 6, 0); DockPanel.SetDock(t, Dock.Right); p.Children.Add(t);
-            var n = Txt(d.Name); n.VerticalAlignment = VerticalAlignment.Center; n.Margin = new(8, 0, 0, 0); p.Children.Add(n); LBlue.Children.Add(p);
+            var p = new StackPanel { Orientation = Orientation.Horizontal }; var i = Glyph(d.Audio ? "\uE7F6" : "\uE702", 13, Paint.Cyan); i.Margin = new(0, 0, 6, 0); p.Children.Add(i); p.Children.Add(Txt(Cut(d.Name, 20), 12.5));
+            if (d.Battery >= 0) { var t = Txt($"{d.Battery}%", 12.5, d.Battery <= 20 ? Paint.Red : Paint.Green, true); t.Margin = new(7, 0, 0, 0); p.Children.Add(t); }
+            LBlue.Children.Add(new Border { Background = (Brush)FindResource("Card"), CornerRadius = Paint.R(12), Padding = new(12, 6, 12, 6), Margin = new(0, 0, 6, 6), Child = p, ToolTip = d.Name + (d.Battery < 0 ? "：沒有回報電量" : "") });
         }
+        ArrangeControl();
     }
     void LowBattery()
     {

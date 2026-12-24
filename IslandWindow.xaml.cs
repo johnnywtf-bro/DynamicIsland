@@ -216,12 +216,18 @@ public partial class IslandWindow : Window
     {
         if (guide >= 0) { PGuide.Measure(new Size(498, double.PositiveInfinity)); return PGuide.DesiredSize.Height + 2; }
         double sub = SubTabs.Visibility == Visibility.Visible ? 36 : 0, max = tabs.First(t => t.Id == tab).Height, min = 170;
-        if (tab is Tab.Control or Tab.Game or Tab.Timer or Tab.Mixer or Tab.Record or Tab.Phone) { var p = pages[tab]; p.Measure(new Size(462, double.PositiveInfinity)); return p.DesiredSize.Height + 72 + sub; }
+        if (tab is Tab.Control or Tab.Game or Tab.Timer or Tab.Mixer or Tab.Record or Tab.Phone) { var p = pages[tab]; Stale(p); p.Measure(new Size(462, double.PositiveInfinity)); return p.DesiredSize.Height + 72 + sub; }
         (Panel? list, double extra) = tab switch { Tab.Shelf => (LShelf, 98 + ToolsHeight()), Tab.Notice => (LNotice, 70), Tab.Download => (LDown, 70), Tab.Clip => (LClip, 114), Tab.Search => (LFind, 114), Tab.Note => (LNote, 116 + QBox.ActualHeight), Tab.Net => (LNet, NTools.Visibility == Visibility.Visible ? 180 : 150), Tab.Today => (LTodo, 218), _ => ((Panel?)null, 0.0) };
         if (list == null) return max + sub;
         if (tab == Tab.Today) min = 260;
-        list.Measure(new Size(458, double.PositiveInfinity));
+        Stale(list); list.Measure(new Size(458, double.PositiveInfinity));
         return Math.Clamp(list.DesiredSize.Height + extra, min, max) + sub;
+    }
+    /// 裡面的東西剛變過、還沒重排時，WPF 只有最裡面那層知道，從外面量會拿到舊的高度。先把這件事往外傳。
+    static bool Stale(UIElement e)
+    {
+        bool bad = !e.IsMeasureValid; for (int i = 0, n = VisualTreeHelper.GetChildrenCount(e); i < n; i++) if (VisualTreeHelper.GetChild(e, i) is UIElement { Visibility: not Visibility.Collapsed } c && Stale(c)) bad = true;
+        if (bad && e.IsMeasureValid) e.InvalidateMeasure(); return bad;
     }
     void Refit() { if (look == Look.Full && Math.Abs(PageHeight() - 2 - fullHeight) > 2) Show(Look.Full); }
 
@@ -568,7 +574,7 @@ public partial class IslandWindow : Window
             UpdateLayout(); var dpi = 2.0; var rt = new RenderTargetBitmap((int)(ActualWidth * dpi), (int)(ActualHeight * dpi), 96 * dpi, 96 * dpi, PixelFormats.Pbgra32); rt.Render((Visual)Content);
             var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rt)); using var f = File.Create(Path.Combine(dir, name + ".png")); enc.Save(f);
         }
-        Directory.CreateDirectory(dir); if (Environment.GetEnvironmentVariable("DI_PART") == "style") { await Task.Delay(1500); await ShotsStyle(Save, dir); return; }
+        Directory.CreateDirectory(dir); if (Environment.GetEnvironmentVariable("DI_PART") == "ctl") { await Task.Delay(1500); await ShotsControl(Save, dir); return; } if (Environment.GetEnvironmentVariable("DI_PART") == "style") { await Task.Delay(1500); await ShotsStyle(Save, dir); return; }
         if (Environment.GetEnvironmentVariable("DI_PART") == "set") { cfg.IdleItems = ["Time", "Weather", "Cpu"]; await Task.Delay(500); OpenSettings(); await settings!.Shots(dir); return; }
         await Task.Delay(4000);
         Save("compact");

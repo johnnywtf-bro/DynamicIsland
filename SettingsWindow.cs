@@ -156,6 +156,18 @@ public sealed partial class SettingsWindow : Window
             Row(g.Name, "", p, g.Icon, Paint.Now(g.Color));
             if (g.Pages.Length > 1) foreach (var t in g.Pages) Row(island.tabs.First(x => x.Id == t).Name, "", One(t)).Padding = new(42, 7, 10, 7);
         }
+
+        Head("控制頁的排列", "常用的往上移，用不到的關掉");
+        var blocks = island.BlockOrder();
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            int at = i; var (id, name, icon, hint) = IslandWindow.Blocks.First(b => b.Id == blocks[at]); var p = new StackPanel { Orientation = Orientation.Horizontal };
+            void Move(int d) { var l = island.BlockOrder(); (l[at], l[at + d]) = (l[at + d], l[at]); cfg.ControlOrder = l; Apply(); Go(now); }
+            var up = Button(Glyph("\uE70E", 12), () => Move(-1)); up.IsEnabled = at > 0; var down = Button(Glyph("\uE70D", 12), () => Move(1)); down.IsEnabled = at < blocks.Count - 1; up.ToolTip = "往上"; down.ToolTip = "往下";
+            System.Windows.Automation.AutomationProperties.SetName(up, name + "往上"); System.Windows.Automation.AutomationProperties.SetName(down, name + "往下"); p.Children.Add(up); p.Children.Add(down);
+            var on = Switch(() => !cfg.ControlHidden.Contains(id), v => { cfg.ControlHidden.Remove(id); if (!v) cfg.ControlHidden.Add(id); Later(); }); on.Margin = new(10, 0, 0, 0); p.Children.Add(on); Row(name, hint, p, icon, Paint.Green);
+        }
+        if (cfg.ControlOrder.Count > 0 || cfg.ControlHidden.Count > 0) page.Children.Add(AtLeft(Button(Text("排回原本的樣子"), () => { cfg.ControlOrder = []; cfg.ControlHidden = []; Apply(); Go(now); }, true)));
     }
 
     void Alerts()
@@ -424,11 +436,13 @@ public sealed partial class SettingsWindow : Window
         int lost = 0; foreach (var x in Index()) { Jump(x); if (spots.All(y => y.Label != x.Label || y.Head != x.Head || y.At == null || !page.IsAncestorOf(y.At))) { lost++; o.Add("資訊 跳不到 " + x.Section + " " + x.Label); } } Check("每一項都跳得到", lost == 0);
         Go("提醒"); UpdateLayout(); scroll.ScrollToVerticalOffset(9999); for (int i = 0; i < 40 && !up.IsVisible; i++) await Task.Delay(25); Check("捲下去出現回到最上面", up.IsVisible); up.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); for (int i = 0; i < 40 && up.IsVisible; i++) await Task.Delay(25); Check("回到最上面", scroll.VerticalOffset == 0 && !up.IsVisible);
         pin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Check("置頂", Topmost && cfg.SettingsOnTop); pin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Check("取消置頂", !Topmost && !cfg.SettingsOnTop);
+        Go("頁面"); Press("捷徑往上"); Check("控制頁換順序", cfg.ControlOrder.IndexOf("Short") == 4 && cfg.ControlOrder.Count == 6); Press("排回原本的樣子"); Check("控制頁排回來", cfg.ControlOrder.Count == 0 && cfg.ControlHidden.Count == 0);
         cfg.TabOrder = [Tab.Ai]; cfg.HiddenTabs = [Tab.Music, Tab.System]; Apply(); island.Open(null); Check("頁面順序", island.AllGroups()[0].Name == "AI" && island.ShownTabs == 8);
         cfg.Scale = 130; Apply(); await Task.Delay(600); Check("放大", Math.Abs(island.Width - 754) < 1); cfg.Scale = 100; Apply();
         return string.Join("\n", o);
     }
 
+    internal void ToEnd() => scroll.ScrollToEnd();
     internal void Snap(string file)
     {
         UpdateLayout(); var c = (FrameworkElement)Content; var v = new DrawingVisual();
@@ -447,8 +461,8 @@ public sealed partial class SettingsWindow : Window
             fontOpen = true; Go("風格"); for (int k = 0; k < 60 && fonts == null; k++) await Task.Delay(50); scroll.ScrollToVerticalOffset(560); await Task.Delay(200); Shot("set-style2"); scroll.ScrollToVerticalOffset(1130); await Task.Delay(400); Shot("set-style3"); scroll.ScrollToEnd(); await Task.Delay(200); Shot("set-style4"); fontOpen = false;
             double w = Width; Width = 400; await Task.Delay(200); Go("風格"); await Task.Delay(100); Shot("set-tiny"); Width = 760; await Task.Delay(200); Shot("set-wide"); Width = w; await Task.Delay(100);
         }
-        if (Environment.GetEnvironmentVariable("DI_PART") == "pics") return; if (Environment.GetEnvironmentVariable("DI_PART") == "set") { string only; try { only = await Poke() + "\n" + await island.PokeStyle(dir); } catch (Exception e) { only = "失敗 " + e; } File.WriteAllText(Path.Combine(dir, "poke.txt"), only + "\n"); return; }
-        string r; try { r = await Poke() + "\n" + await island.Poke() + "\n" + await island.PokePlus() + "\n" + await island.PokeFiles() + "\n" + await island.PokeLink() + "\n" + await island.PokeScene() + "\n" + await island.PokeStyle(dir) + "\n" + await island.PokePin(dir); } catch (Exception e) { r = "失敗 " + e; }
+        if (Environment.GetEnvironmentVariable("DI_PART") == "pics") return; if (Environment.GetEnvironmentVariable("DI_PART") == "set") { string only; try { only = await Poke() + "\n" + await island.PokeControl() + "\n" + await island.PokeStyle(dir); } catch (Exception e) { only = "失敗 " + e; } File.WriteAllText(Path.Combine(dir, "poke.txt"), only + "\n"); return; }
+        string r; try { r = await Poke() + "\n" + await island.Poke() + "\n" + await island.PokePlus() + "\n" + await island.PokeFiles() + "\n" + await island.PokeLink() + "\n" + await island.PokeScene() + "\n" + await island.PokeControl() + "\n" + await island.PokeStyle(dir) + "\n" + await island.PokePin(dir); } catch (Exception e) { r = "失敗 " + e; }
         File.WriteAllText(Path.Combine(dir, "poke.txt"), r + "\n");
     }
 }

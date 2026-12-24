@@ -33,7 +33,7 @@ public partial class IslandWindow
     string macroOn = ""; CancellationTokenSource? macroStop; internal readonly List<string> macroLog = [];
     internal void FillMacros()
     {
-        LMacro.Children.Clear(); Show(LMacro, cfg.Macros.Count > 0); if (cfg.Macros.Count == 0) return;
+        LMacro.Children.Clear(); ArrangeControl(); if (cfg.Macros.Count == 0) return;
         foreach (var m in cfg.Macros)
         {
             bool on = macroOn == m.Id; var ink = on ? Paint.Over(Tint(Paint.Cyan)) : Paint.Ink; var p = new StackPanel { Orientation = Orientation.Horizontal }; var i = Glyph(on ? "\uE71A" : m.Icon, 13, on ? ink : Tint(Paint.Cyan)); i.Margin = new(0, 0, 6, 0); p.Children.Add(i); p.Children.Add(new TextBlock { Text = Cut(m.Name, 10), FontSize = 12.5, Foreground = ink });

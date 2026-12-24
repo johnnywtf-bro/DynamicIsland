@@ -23,6 +23,8 @@ public sealed class Settings : Services.IslandStyle
     public List<Services.Macro> Macros { get; set; } = [];              // 自訂按鈕
     public List<Tab> TabOrder { get; set; } = [];
     public List<Tab> HiddenTabs { get; set; } = [];
+    public List<string> ControlOrder { get; set; } = [];                // 控制頁的區塊，名稱見 IslandWindow.Control.cs
+    public List<string> ControlHidden { get; set; } = [];
     public bool OpenOnHover { get; set; } = true;
     public double HoverDelay { get; set; } = 130;
     public bool LockPosition { get; set; }
@@ -124,7 +126,7 @@ public sealed class Settings : Services.IslandStyle
     {
         var dir = PickDir(Path.GetDirectoryName(Environment.ProcessPath)!);
         FilePath = Path.Combine(dir, "settings.json");
-        try { if (File.Exists(FilePath)) { var raw = File.ReadAllText(FilePath); var s = JsonSerializer.Deserialize<Settings>(raw, Json) ?? new(); if (!raw.Contains("\"Welcomed\"")) s.Welcomed = true; if (!raw.Contains("\"Bounce\"") && System.Text.RegularExpressions.Regex.IsMatch(raw, "\"Bouncy\"\\s*:\\s*false")) s.Bounce = 0; s.Clean(); s.Styles ??= []; s.PillText ??= ""; s.PillIcon ??= ""; s.Macros ??= []; foreach (var m in s.Macros) { m.Steps ??= []; m.Name ??= ""; foreach (var x in m.Steps) x.Value ??= ""; } foreach (var x in s.Styles) x.Clean(); return s; } } // 舊版就在用的人不用再看教學
+        try { if (File.Exists(FilePath)) { var raw = File.ReadAllText(FilePath); var s = JsonSerializer.Deserialize<Settings>(raw, Json) ?? new(); if (!raw.Contains("\"Welcomed\"")) s.Welcomed = true; if (!raw.Contains("\"Bounce\"") && System.Text.RegularExpressions.Regex.IsMatch(raw, "\"Bouncy\"\\s*:\\s*false")) s.Bounce = 0; s.Clean(); s.Styles ??= []; s.ControlOrder ??= []; s.ControlHidden ??= []; s.PillText ??= ""; s.PillIcon ??= ""; s.Macros ??= []; foreach (var m in s.Macros) { m.Steps ??= []; m.Name ??= ""; foreach (var x in m.Steps) x.Value ??= ""; } foreach (var x in s.Styles) x.Clean(); return s; } } // 舊版就在用的人不用再看教學
         catch (Exception e)
         {
             // 檔案改壞了：留一份備份再用預設值，不要直接蓋掉使用者寫的東西

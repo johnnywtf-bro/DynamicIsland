@@ -94,8 +94,8 @@ public partial class IslandWindow
 
     void Quick(string id, string icon, string name, Action go)
     {
-        var s = new StackPanel(); s.Children.Add(new TextBlock { Text = icon, FontFamily = (FontFamily)FindResource("Ico"), FontSize = 17, HorizontalAlignment = HorizontalAlignment.Center }); var n = Txt(name, 11.5, Paint.Dim); n.HorizontalAlignment = HorizontalAlignment.Center; n.Margin = new(0, 5, 0, 0); s.Children.Add(n);
-        var b = new Button { Style = (Style)FindResource("Btn"), Background = (Brush)FindResource("Card"), Content = s, Height = 62, Margin = new(3), HorizontalContentAlignment = HorizontalAlignment.Center }; b.Click += (_, _) => go(); quick[id] = b; LQuick.Children.Add(b);
+        var s = new StackPanel(); s.Children.Add(new TextBlock { Text = icon, FontFamily = (FontFamily)FindResource("Ico"), FontSize = 17, HorizontalAlignment = HorizontalAlignment.Center }); var n = Txt(name, 11.5, Paint.Dim); n.HorizontalAlignment = HorizontalAlignment.Center; n.Margin = new(0, 3, 0, 0); s.Children.Add(n);
+        var b = new Button { Style = (Style)FindResource("Btn"), Background = (Brush)FindResource("Card"), Content = s, Height = 52, Padding = new(4), Margin = new(3), HorizontalContentAlignment = HorizontalAlignment.Center }; b.Click += (_, _) => go(); quick[id] = b; LQuick.Children.Add(b);
     }
 
     /// 截圖前先縮回去，免得擋住畫面。
@@ -153,16 +153,17 @@ public partial class IslandWindow
 
     internal void FillShortcuts()
     {
-        LShort.Children.Clear();
+        LShort.Children.Clear(); void More() { OpenSettings(); settings!.Go("捷徑"); } LShort.Columns = cfg.Shortcuts.Count == 0 ? 1 : 6;
+        if (cfg.Shortcuts.Count == 0) { var first = Chip("加上捷徑", More); first.HorizontalAlignment = HorizontalAlignment.Left; first.Margin = new(3); LShort.Children.Add(first); return; }
         foreach (var c in cfg.Shortcuts.Take(12))
         {
             var s = new StackPanel(); FrameworkElement icon = ShortcutIcon(c.Target) is { } img ? new Image { Source = img, Width = 26, Height = 26 } : new TextBlock { Text = c.Target.Contains("://") ? "\uE774" : "\uE8B7", FontFamily = (FontFamily)FindResource("Ico"), FontSize = 21, Height = 26, Foreground = Paint.Cyan, HorizontalAlignment = HorizontalAlignment.Center };
             s.Children.Add(icon); var n = Txt(c.Name, 11, Paint.Dim); n.HorizontalAlignment = HorizontalAlignment.Center; n.Margin = new(0, 4, 0, 0); s.Children.Add(n);
-            var b = new Button { Style = (Style)FindResource("Btn"), Content = s, Padding = new(2, 6, 2, 6), Margin = new(3), ToolTip = c.Target, HorizontalContentAlignment = HorizontalAlignment.Center };
+            var b = new Button { Style = (Style)FindResource("Btn"), Content = s, Padding = new(2, 4, 2, 4), Margin = new(3), ToolTip = c.Target, HorizontalContentAlignment = HorizontalAlignment.Center };
             b.Click += (_, _) => { if (!Run(c.Target)) n.Text = "打不開"; }; LShort.Children.Add(b);
         }
         var add = new Button { Style = (Style)FindResource("IconBtn"), Width = double.NaN, Height = 54, Margin = new(3), Content = "\uE710", Foreground = Paint.Dim, ToolTip = "新增捷徑" };
-        add.Click += (_, _) => { OpenSettings(); settings!.Go("捷徑"); }; if (cfg.Shortcuts.Count < 12) LShort.Children.Add(add);
+        add.Click += (_, _) => More(); if (cfg.Shortcuts.Count % 6 != 0) LShort.Children.Add(add); // 剛好排滿時不要為了一個加號多一排
     }
 
     static readonly Dictionary<string, BitmapSource?> iconCache = new(StringComparer.OrdinalIgnoreCase);

@@ -114,7 +114,7 @@ public sealed class SlideBar : FrameworkElement
     protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e) => InvalidateVisual();
     protected override void OnRender(DrawingContext dc)
     {
-        double w = ActualWidth, y = ActualHeight / 2, x = 8 + (w - 16) * (value - Min) / (Max - Min);
+        if (ActualWidth < 16) return; double w = ActualWidth, y = ActualHeight / 2, x = 8 + (w - 16) * Math.Clamp((value - Min) / (Max - Min), 0, 1); // 亮度可能比拉得到的最小值還低
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, ActualHeight));
         dc.DrawRoundedRectangle(Paint.Track, null, new Rect(0, y - 3, w, 6), 3, 3);
         var ink = Paint.Now(Color); dc.DrawRoundedRectangle(ink, null, new Rect(0, y - 3, x, 6), 3, 3);
