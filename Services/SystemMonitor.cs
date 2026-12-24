@@ -84,7 +84,7 @@ public sealed class SystemMonitor
         Gpu = pdh.Read();
         // 筆電的獨立顯卡閒置時會斷電；先看電源狀態，睡著就不要去問溫度把它吵醒
         GpuAsleep = Nvidia.IsAsleep();
-        GpuTemp = GpuAsleep ? -1 : Nvidia.Temperature();
+        GpuTemp = GpuAsleep ? -1 : Nvidia.Temperature(); if (!GpuAsleep && GpuTemp < 0) GpuTemp = AnyGpu.Temperature();
     }
 
     async Task PingLoop(CancellationToken ct)
@@ -168,6 +168,36 @@ sealed unsafe class PdhGpu(string path = @"\GPU Engine(*)\Utilization Percentage
     }
 }
 
+/// AMD、Intel 等其他廠牌：問 Windows 的顯示驅動介面，工作管理員的 GPU 溫度也是從這裡來的。
+public static unsafe class AnyGpu
+{
+    [StructLayout(LayoutKind.Sequential)] struct Info { public uint Adapter; public uint LuidLow; public int LuidHigh; public uint Sources; public int Precise; }
+    [StructLayout(LayoutKind.Sequential)] struct Enum2 { public uint Count; public Info* List; }
+    [StructLayout(LayoutKind.Sequential)] struct Query { public uint Adapter; public int Type; public void* Data; public uint Size; }
+    [StructLayout(LayoutKind.Sequential)] struct Perf { public uint Index; public ulong MemFreq, MemMax, MemMaxOc, MemBand, Pcie; public uint Fan, Power, Temp; public byte State; }
+    [DllImport("gdi32")] static extern int D3DKMTEnumAdapters2(ref Enum2 e);
+    [DllImport("gdi32")] static extern int D3DKMTQueryAdapterInfo(ref Query q);
+    [DllImport("gdi32")] static extern int D3DKMTCloseAdapter(ref uint h);
+
+    /// 所有顯示卡裡最高的溫度；驅動沒有回報就是 -1。
+    public static double Temperature()
+    {
+        try
+        {
+            var e = new Enum2(); if (D3DKMTEnumAdapters2(ref e) != 0 || e.Count is 0 or > 64) return -1;
+            var list = stackalloc Info[(int)e.Count]; e.List = list; if (D3DKMTEnumAdapters2(ref e) != 0) return -1; double best = -1;
+            for (int i = 0; i < e.Count; i++)
+            {
+                var p = new Perf(); var q = new Query { Adapter = list[i].Adapter, Type = 62, Data = &p, Size = (uint)sizeof(Perf) };
+                if (D3DKMTQueryAdapterInfo(ref q) == 0 && p.Temp is > 0 and < 1500) best = Math.Max(best, p.Temp / 10.0); // 單位是 0.1 度
+                D3DKMTCloseAdapter(ref list[i].Adapter);
+            }
+            return best;
+        }
+        catch (EntryPointNotFoundException) { return -1; }
+    }
+}
+
 static unsafe class Nvidia
 {
     [DllImport("nvml")] static extern int nvmlInit_v2();
@@ -182,7 +212,7 @@ static unsafe class Nvidia
     [DllImport("cfgmgr32", CharSet = CharSet.Unicode, EntryPoint = "CM_Get_DevNode_PropertyW")]
     static extern int CM_Get_DevNode_Property(uint node, ref PropKey key, out uint type, byte[] buf, ref uint size, uint flags);
 
-    static bool missing; static uint node; static bool looked;
+    static bool missing = Settings.Bare; static uint node; static bool looked;
 
     public static bool IsAsleep()
     {

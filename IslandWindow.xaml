@@ -34,13 +34,14 @@
 
         <!-- 展開 -->
         <Grid x:Name="Full" Width="500" Opacity="0" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Background="Transparent">
-          <Grid.RowDefinitions><RowDefinition Height="50"/><RowDefinition/></Grid.RowDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="50"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
           <DockPanel Margin="14,4,14,0">
             <Button x:Name="Gear" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE713;" Foreground="{StaticResource Dim}" ToolTip="設定"/>
             <StackPanel x:Name="Tabs" Orientation="Horizontal" VerticalAlignment="Center"/>
           </DockPanel>
 
-          <Grid Grid.Row="1" Margin="18,2,18,16">
+          <StackPanel x:Name="SubTabs" Grid.Row="1" Orientation="Horizontal" Margin="18,0,18,8" Visibility="Collapsed"/>
+          <Grid Grid.Row="2" Margin="18,2,18,16">
             <!-- 系統 -->
             <StackPanel x:Name="PSystem">
               <UniformGrid Columns="4" Height="104">
@@ -96,25 +97,9 @@
                   <Button x:Name="TAdd" Style="{StaticResource Btn}" Content="＋1 分" Height="40" Padding="14,0" Margin="8,0" Background="{StaticResource Card}"/>
                   <Button x:Name="TStop" Style="{StaticResource IconBtn}" Content="&#xE711;" Width="48" Height="40" Background="{StaticResource Card}" ToolTip="取消計時"/>
                 </StackPanel>
+                <DockPanel Margin="0,8,0,0"><c:WeekBars x:Name="SFocusBars" DockPanel.Dock="Right" Width="150" Height="48"/><TextBlock x:Name="SFocus" FontSize="12" Foreground="{StaticResource Dim}" VerticalAlignment="Center" LineHeight="18"/></DockPanel>
               </StackPanel>
             </Grid>
-
-            <!-- 提醒 -->
-            <DockPanel x:Name="PRemind">
-              <Border DockPanel.Dock="Bottom" Background="{StaticResource Card}" CornerRadius="18" Padding="10,3,6,6" Margin="0,6,0,0">
-                <StackPanel>
-                  <DockPanel>
-                    <Button x:Name="RAdd" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE710;" ToolTip="加入提醒"/>
-                    <Grid>
-                      <TextBlock x:Name="RHint" Text="例如：明天下午三點 交作業" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-                      <TextBox x:Name="RInput" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" VerticalAlignment="Center" Padding="2,4" FontSize="13.5" MaxLength="200"/>
-                    </Grid>
-                  </DockPanel>
-                  <WrapPanel x:Name="RRow" Margin="0,2,0,0"/>
-                </StackPanel>
-              </Border>
-              <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="LRemind"/></ScrollViewer>
-            </DockPanel>
 
             <!-- 暫存區 -->
             <DockPanel x:Name="PShelf">
@@ -141,14 +126,17 @@
                   <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock x:Name="WTemp" FontSize="15" FontWeight="SemiBold" TextAlignment="Right"/><TextBlock x:Name="WInfo" FontSize="12" Foreground="{StaticResource Dim}" TextAlignment="Right" Margin="0,2,0,0" TextWrapping="Wrap" MaxWidth="250"/></StackPanel>
                 </DockPanel>
               </Border>
-              <Border DockPanel.Dock="Bottom" Background="{StaticResource Card}" CornerRadius="18" Padding="10,3,6,3" Margin="0,6,0,0">
-                <DockPanel>
-                  <Button x:Name="OAdd" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE710;" ToolTip="加入"/>
-                  <Grid>
-                    <TextBlock x:Name="OHint" Text="新增待辦…" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-                    <TextBox x:Name="OInput" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" VerticalAlignment="Center" Padding="2,4" FontSize="13.5" MaxLength="200"/>
-                  </Grid>
-                </DockPanel>
+              <Border DockPanel.Dock="Bottom" Background="{StaticResource Card}" CornerRadius="18" Padding="10,3,6,6" Margin="0,6,0,0">
+                <StackPanel>
+                  <DockPanel>
+                    <Button x:Name="RAdd" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE710;" ToolTip="加入"/>
+                    <Grid>
+                      <TextBlock x:Name="RHint" Text="買牛奶，或：明天下午三點 交作業" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+                      <TextBox x:Name="RInput" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" VerticalAlignment="Center" Padding="2,4" FontSize="13.5" MaxLength="200"/>
+                    </Grid>
+                  </DockPanel>
+                  <WrapPanel x:Name="RRow" Margin="0,2,0,0"/>
+                </StackPanel>
               </Border>
               <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"><StackPanel x:Name="LTodo"/></ScrollViewer>
             </DockPanel>
@@ -191,7 +179,14 @@
                   <StackPanel><TextBlock x:Name="GName" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="GInfo" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,2,0,0"/></StackPanel>
                 </DockPanel>
               </Border>
-              <TextBlock DockPanel.Dock="Top" Text="最近玩過" FontSize="12" Foreground="{StaticResource Dim}" Margin="2,10,0,6"/>
+              <Border DockPanel.Dock="Top" Background="{StaticResource Card}" CornerRadius="14" Padding="14,10" Margin="0,6,0,0">
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="190"/></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center"><TextBlock x:Name="SPlay" FontWeight="SemiBold"/><TextBlock x:Name="SPlayInfo" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,3,10,0" TextWrapping="Wrap" MaxHeight="48"/></StackPanel>
+                  <c:WeekBars x:Name="SPlayBars" Grid.Column="1" Height="58"/>
+                </Grid>
+              </Border>
+              <TextBlock x:Name="GRecent" DockPanel.Dock="Top" Text="最近玩過" FontSize="12" Foreground="{StaticResource Dim}" Margin="2,10,0,6"/>
               <UniformGrid x:Name="LGame" Columns="3" VerticalAlignment="Top"/>
             </DockPanel>
 
@@ -208,6 +203,7 @@
               <Border DockPanel.Dock="Bottom" Background="{StaticResource Card}" CornerRadius="18" Padding="6,3" Margin="0,10,0,0">
                 <DockPanel>
                   <Button x:Name="AMic" DockPanel.Dock="Left" Style="{StaticResource IconBtn}" Content="&#xE720;" ToolTip="用說的（Windows 語音輸入）"/>
+                  <Button x:Name="ASnip" DockPanel.Dock="Left" Style="{StaticResource IconBtn}" Content="&#xE7A8;" ToolTip="框選畫面，抓出文字再翻譯或解釋"/>
                   <Button x:Name="ASend" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE724;" ToolTip="送出"/>
                   <Button x:Name="AVoice" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" ToolTip="把回答唸出來"/>
                   <Grid>

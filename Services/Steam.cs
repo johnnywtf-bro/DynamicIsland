@@ -7,7 +7,7 @@ public sealed record SteamGame(int Id, string Name, string Dir, long LastPlayed,
 
 public static class Steam
 {
-    static string Reg(string k) => Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", k, null)?.ToString() ?? "";
+    static string Reg(string k) => Settings.Bare ? "" : Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", k, null)?.ToString() ?? "";
     public static string Root => Reg("SteamPath").Replace('/', '\\');
     public static int RunningAppId => int.TryParse(Reg("RunningAppID"), out var i) ? i : 0;
 

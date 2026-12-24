@@ -84,17 +84,18 @@ public sealed class SettingsWindow : Window
 
     void Pages()
     {
-        Head("要顯示哪些頁面", "用箭頭調整順序");
-        var order = island.AllTabs();
+        Head("上方圖示", "用箭頭調整順序，用開關決定要不要顯示");
+        var order = island.AllGroups();
         for (int i = 0; i < order.Count; i++)
         {
-            int at = i; var t = island.tabs.First(x => x.Id == order[at]);
-            var p = new StackPanel { Orientation = Orientation.Horizontal };
-            void Move(int d) { var l = island.AllTabs(); (l[at], l[at + d]) = (l[at + d], l[at]); cfg.TabOrder = l; Apply(); Go(now); }
+            int at = i; var g = order[at]; var p = new StackPanel { Orientation = Orientation.Horizontal };
+            void Move(int d) { var l = island.AllGroups(); (l[at], l[at + d]) = (l[at + d], l[at]); cfg.TabOrder = l.SelectMany(x => x.Pages).ToList(); Apply(); Go(now); }
             var up = Button(Glyph("\uE70E", 12), () => Move(-1)); up.IsEnabled = at > 0; var down = Button(Glyph("\uE70D", 12), () => Move(1)); down.IsEnabled = at < order.Count - 1;
-            up.ToolTip = "往前"; down.ToolTip = "往後"; down.Margin = new(0, 0, 10, 0); p.Children.Add(up); p.Children.Add(down);
-            p.Children.Add(Switch(() => !cfg.HiddenTabs.Contains(t.Id), v => { if (v) cfg.HiddenTabs.Remove(t.Id); else cfg.HiddenTabs.Add(t.Id); }));
-            Row(t.Name, "", p, t.Icon, t.Color);
+            up.ToolTip = "往前"; down.ToolTip = "往後"; p.Children.Add(up); p.Children.Add(down);
+            CheckBox One(Tab t) => Switch(() => !cfg.HiddenTabs.Contains(t), v => { if (v) cfg.HiddenTabs.Remove(t); else if (!cfg.HiddenTabs.Contains(t)) cfg.HiddenTabs.Add(t); });
+            if (g.Pages.Length == 1) { var c = One(g.Pages[0]); c.Margin = new(10, 0, 0, 0); p.Children.Add(c); }
+            Row(g.Name, "", p, g.Icon, g.Color);
+            if (g.Pages.Length > 1) foreach (var t in g.Pages) { Row(island.tabs.First(x => x.Id == t).Name, "", One(t)); ((Border)page.Children[^1]).Margin = new(28, 0, 0, 5); }
         }
     }
 
@@ -179,13 +180,28 @@ public sealed class SettingsWindow : Window
         };
         Row("問 AI", "按一下按鈕，再按你想要的組合鍵", key); page.Children.Add(tip);
         Head("回答"); Toggle("把回答唸出來", "", () => cfg.SpeakAnswers, v => { cfg.SpeakAnswers = v; island.VoiceIcon(); });
-        Head("模型"); var box = new StackPanel(); page.Children.Add(box); box.Children.Add(new TextBlock { Text = "尋找模型中…", Foreground = Paint.Dim });
-        _ = Fill(); async Task Fill()
+        Head("用哪種 AI", cfg.OnlineAi ? "問題會送到你填的服務，可能要付費。電腦狀態和待辦不會送出去" : "在你的電腦上跑，免費、不上網");
+        One([(false, "本機 Ollama"), (true, "線上服務")], () => cfg.OnlineAi, v => { cfg.OnlineAi = v; Dispatcher.BeginInvoke(() => Go(now)); });
+        if (cfg.OnlineAi)
         {
-            List<string> all; try { all = await island.Ai.Models(); } catch (Exception e) { Log.Write("列模型", e); all = []; }
-            box.Children.Clear(); if (all.Count == 0) { box.Children.Add(new TextBlock { Text = "Ollama 現在沒開，第一次問問題時會自動啟動，之後這裡就會列出模型。", Foreground = Paint.Dim, TextWrapping = TextWrapping.Wrap }); return; }
-            box.Children.Add(ChipPanel([("", "自動挑"), .. all.Select(m => (m, m))], m => cfg.OllamaModel == m, m => cfg.OllamaModel = m, null));
+            Input("網址", "OpenAI 相容的都可以", () => cfg.OnlineUrl, v => { cfg.OnlineUrl = v; Apply(); Go(now); });
+            var k = new PasswordBox { Width = narrow ? 140 : 190, Background = Paint.Of("#1CFFFFFF"), Foreground = Paint.Ink, CaretBrush = Paint.Ink, BorderBrush = Paint.Of("#3AFFFFFF"), Padding = new(6, 5, 6, 5) };
+            void KeyDone() { if (k.Password == "") return; cfg.OnlineKey = Services.AiService.Lock(k.Password.Trim()); k.Clear(); Apply(); Go(now); }
+            k.LostKeyboardFocus += (_, _) => KeyDone(); k.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; KeyDone(); } };
+            Row("金鑰", cfg.OnlineKey == "" ? "還沒填" : "已加密存好，重填就會換掉", k); if (cfg.OnlineKey != "") page.Children.Add(AtLeft(Button(Text("刪除金鑰"), () => { cfg.OnlineKey = ""; Apply(); Go(now); }, true)));
+            Input("模型名稱", "可以直接打，或從下面選", () => cfg.OnlineModel, v => { cfg.OnlineModel = v; Apply(); });
         }
+        Head("模型"); var box = new StackPanel(); page.Children.Add(box); void Say(string s) { box.Children.Clear(); box.Children.Add(new TextBlock { Text = s, Foreground = Paint.Dim, TextWrapping = TextWrapping.Wrap }); }
+        if (cfg.OnlineAi && cfg.OnlineKey == "") Say("填好金鑰後，這裡會列出可以用的模型。"); else { Say("尋找模型中…"); _ = Fill(cfg.OnlineAi); }
+        async Task Fill(bool online)
+        {
+            List<string> all; string none = "Ollama 現在沒開，第一次問問題時會自動啟動，之後這裡就會列出模型。"; try { all = await island.Ai.Models(); } catch (Exception e) { Log.Write("列模型", e); all = []; if (online) none = e is InvalidOperationException ? e.Message : "連不上這個服務，檢查一下網址"; }
+            if (all.Count == 0) { Say(none); return; }
+            box.Children.Clear(); (string, string)[] list = online ? all.Take(40).Select(m => (m, m)).ToArray() : [("", "自動挑"), .. all.Select(m => (m, m))];
+            box.Children.Add(ChipPanel(list, m => (online ? cfg.OnlineModel : cfg.OllamaModel) == m, m => { if (online) cfg.OnlineModel = m; else cfg.OllamaModel = m; }, null));
+        }
+        Head("截圖抓文字", (island.SnipHotkey == "" ? "" : $"按 {island.SnipHotkey} 就能框選。") + "用 Windows 內建的辨識，不上網"); var langs = Services.ScreenText.Languages();
+        if (langs.Count == 0) Note("這台電腦還沒安裝文字辨識，要到 Windows 的語言設定裡加裝。"); else Chips([("", "跟著 Windows"), .. langs], l => cfg.OcrLanguage == l, l => cfg.OcrLanguage = l, null);
     }
 
     void Other()
@@ -291,7 +307,7 @@ public sealed class SettingsWindow : Window
         bar!.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(this)!, 0, Key.Left) { RoutedEvent = KeyDownEvent }); Check("拉桿", cfg.Opacity == 95);
         Go("膠囊"); Press("天氣"); Check("拿掉天氣", !cfg.IdleItems.Contains("Weather")); Press("天氣"); Check("天氣排到最後", cfg.IdleItems[^1] == "Weather");
         Go("遊戲"); Press("照常顯示"); Check("全螢幕模式", cfg.InGame == FullscreenMode.Keep);
-        var first = island.AllTabs()[0]; cfg.TabOrder = [Tab.Ai]; cfg.HiddenTabs = [Tab.Music, Tab.System]; Apply(); island.Open(null); Check("頁面順序", island.AllTabs()[0] == Tab.Ai && island.ShownTabs == 11);
+        cfg.TabOrder = [Tab.Ai]; cfg.HiddenTabs = [Tab.Music, Tab.System]; Apply(); island.Open(null); Check("頁面順序", island.AllGroups()[0].Name == "AI" && island.ShownTabs == 7);
         cfg.Scale = 130; Apply(); await Task.Delay(600); Check("放大", Math.Abs(island.Width - 754) < 1); cfg.Scale = 100; Apply();
         return string.Join("\n", o);
     }

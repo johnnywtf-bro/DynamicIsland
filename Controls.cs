@@ -85,6 +85,23 @@ public sealed class PingBars : FrameworkElement
     }
 }
 
+/// 最近七天的長條，最右邊是今天。
+public sealed class WeekBars : FrameworkElement
+{
+    double[] v = []; Brush color = Paint.Orange;
+    public void Set(double[] minutes, Brush b) { if (v.SequenceEqual(minutes) && b == color) return; (v, color) = (minutes, b); InvalidateVisual(); }
+    protected override void OnRender(DrawingContext dc)
+    {
+        if (v.Length == 0) return; double step = ActualWidth / v.Length, h = ActualHeight - 16, max = Math.Max(30, v.Max());
+        for (int i = 0; i < v.Length; i++)
+        {
+            double x = i * step + step / 2, y = v[i] <= 0 ? 3 : Math.Max(4, h * v[i] / max); bool today = i == v.Length - 1;
+            dc.DrawRoundedRectangle(v[i] <= 0 ? Paint.Track : color, null, new Rect(x - 6, h - y, 12, y), 3, 3);
+            var t = Paint.Text("日一二三四五六"[(int)DateTime.Today.AddDays(i - v.Length + 1).DayOfWeek].ToString(), 10.5, today ? Paint.Ink : Paint.Dim, this); dc.DrawText(t, new Point(x - t.Width / 2, h + 2));
+        }
+    }
+}
+
 /// 播放音樂時跳動的小長條。
 public sealed class Bars : FrameworkElement
 {

@@ -18,13 +18,36 @@ static class SelfTest
             Check("CPU", s.Cpu is > 0 and <= 100, $"{s.Cpu:0.0}%"); Check("RAM", s.RamTotalGb > 1, $"{s.RamUsedGb:0.0}/{s.RamTotalGb:0.0}GB");
             Check("GPU", s.Gpu >= 0, $"{s.Gpu:0.0}% 溫度 {s.GpuTemp} 休眠 {s.GpuAsleep}"); Check("Ping", s.PingMs >= 0, $"{s.PingMs}ms 掉包 {s.LossPercent}%"); Check("網速", s.DownBps >= 0, $"{s.DownBps:0} / {s.UpBps:0} B/s");
             var m = new MediaService(); await m.Start(); await Task.Delay(800); o.Add($"資訊 媒體 {(m.Current == null ? "無" : "有，播放中=" + m.Current.Playing + " 封面=" + (m.Current.Cover != null))}");
-            var g = Steam.Recent(3); Check("Steam 遊戲", g.Count > 0, string.Join(" | ", g.Select(x => x.Name + (x.Art != null ? "（有封面）" : "（無封面）"))));
+            var g = Steam.Recent(3); Check("Steam 遊戲", g.Count > 0 != Settings.Bare, string.Join(" | ", g.Select(x => x.Name + (x.Art != null ? "（有封面）" : "（無封面）"))));
             Check("下載資料夾", Directory.Exists(DownloadService.Folder()));
 
             const string log = "[2026-12-24 01:14:12] AppID 9 update started : download 0/789742704, store 0/0\n[2026-12-24 01:14:24] Current download rate: 80.000 Mbps\n[2026-12-24 01:14:44] Current download rate: 80.000 Mbps\n";
             var p = SteamLog.Parse(log, 9, new DateTime(2026, 12, 24, 1, 14, 54)); Check("Steam 進度推算", p is { Total: 789742704, Done: 420_000_000, Bps: 10_000_000 }, p.ToString());
             Check("Steam 下載完成", SteamLog.Parse(log + "[2026-12-24 01:15:21] AppID 9 starting commit from\n", 9, DateTime.Now) == default);
             Hearts(Check);
+
+            // ── 別人的電腦 ──
+            double any = AnyGpu.Temperature(), nv = s.GpuTemp; Check("通用的 GPU 溫度", any > 0 && (Settings.Bare || nv < 0 || Math.Abs(any - nv) < 12), $"Windows 介面 {any}，NVIDIA {nv}");
+            var ro = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32"); Check("不能寫的資料夾會換地方存", Settings.PickDir(ro).EndsWith(@"Roaming\DynamicIsland") && Settings.PickDir(Path.GetTempPath()) == Path.GetTempPath());
+            Check("金鑰加密", AiService.Unlock(AiService.Lock("test-key-123")) == "test-key-123" && !AiService.Lock("test-key-123").Contains("test") && AiService.Unlock("亂碼") == "");
+            try { await foreach (var _ in new AiService(new Settings { OnlineAi = true, OnlineModel = "x", OnlineUrl = "http://example.com/v1" }).Ask("hi", "", false, default)) { } Check("金鑰不走明碼", false); } catch (InvalidOperationException e) { Check("金鑰不走明碼", e.Message.Contains("https"), e.Message); }
+
+            Check("翻譯方向", AiService.Translator("今日はとても寒い") == AiService.ToChinese && AiService.Translator("影像處理 homework 週五交") == AiService.ToEnglish && AiService.Translator("Hello 世界, this is a long sentence") == AiService.ToChinese);
+
+            // ── 截圖抓文字 ──
+            o.Add("資訊 文字辨識語言 " + string.Join("、", ScreenText.Languages().Select(l => l.Name)));
+            foreach (var (say, size) in new[] { ("影像處理的作業要在星期五以前交", 16), ("Image segmentation splits a picture into regions", 14) })
+            {
+                int[] ink = null!; int iw = 0, ih = 0; var th = new Thread(() =>
+                {
+                    var v = new System.Windows.Media.DrawingVisual(); var ft = new System.Windows.Media.FormattedText(say, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new("Microsoft JhengHei UI"), size, System.Windows.Media.Brushes.White, 1); iw = (int)ft.Width + 24; ih = (int)ft.Height + 16;
+                    using (var dc = v.RenderOpen()) { dc.DrawRectangle(System.Windows.Media.Brushes.DarkSlateGray, null, new(0, 0, iw, ih)); dc.DrawText(ft, new(12, 8)); } var rt = new RenderTargetBitmap(iw, ih, 96, 96, System.Windows.Media.PixelFormats.Pbgra32); rt.Render(v); ink = new int[iw * ih]; rt.CopyPixels(ink, iw * 4, 0);
+                }); th.SetApartmentState(ApartmentState.STA); th.Start(); th.Join();
+                var got = await ScreenText.Read(ink, iw, ih, ""); int same = say.Where(c => c != ' ').Count(c => got.Contains(c)); Check("抓文字", same >= say.Count(c => c != ' ') * .85, got);
+            }
+            Check("框選換算像素", SnipWindow.ToPixels(new Rect(100, 50, 200, 100), 1000, 500, 2000, 1000) is { X: 200, Y: 100, Width: 400, Height: 200 } && SnipWindow.ToPixels(new Rect(5, 5, 2, 2), 1000, 500, 2000, 1000) == null);
+
+            var sg = new StatsService(); sg.Add(DateTime.Today, "A", true, 30); sg.Add(DateTime.Today.AddDays(-6), "B", false, 50); sg.Add(DateTime.Today.AddDays(-7), "B", false, 999); Check("統計", sg.Play(1) == 30 && sg.Play(7) == 80 && sg.Focus(7) == 30 && sg.Top(7)[0].Name == "B" && sg.PlayDays()[0] == 50);
 
             var now = new DateTime(2026, 12, 24, 16, 0, 0); // 星期四
             foreach (var (say, text, at, rep) in new (string, string, string, Repeat)[]
@@ -68,6 +91,14 @@ static class SelfTest
             var access = Windows.UI.Notifications.Management.UserNotificationListener.Current.GetAccessStatus(); o.Add("資訊 通知權限 " + access);
         }).GetAwaiter().GetResult();
         File.WriteAllLines(file, o); return bad;
+    }
+
+    /// 用 Ollama 的 OpenAI 相容介面測「線上服務」那條路，不用真的金鑰。
+    public static int RunOnline(string file)
+    {
+        var cfg = new Settings { OnlineAi = true, OnlineUrl = "http://127.0.0.1:11434/v1", OnlineKey = AiService.Lock("test") }; using var ai = new AiService(cfg); var text = "";
+        try { Task.Run(async () => { var m = await ai.Models(); cfg.OnlineModel = m.First(x => x.StartsWith("qwen")); text = string.Join(",", m) + "\n"; await foreach (var p in ai.Ask("Image segmentation divides a picture into several regions.", "", false, default, AiService.Translator("Image segmentation"))) text += p; }).GetAwaiter().GetResult(); } catch (Exception e) { text += "錯誤 " + e; }
+        File.WriteAllText(file, text); return text.Contains("影像") || text.Contains("圖像") ? 0 : 1;
     }
 
     public static int RunAi(string file)

@@ -10,10 +10,13 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // 介面是中文，日期也固定用中文格式，不受 Windows 語言影響（不然英文系統會出現「12/25 Fri」）
+        var zh = System.Globalization.CultureInfo.GetCultureInfo("zh-TW"); System.Globalization.CultureInfo.DefaultThreadCurrentCulture = Thread.CurrentThread.CurrentCulture = zh;
         if (e.Args is ["--fps-helper", var pipe]) { Shutdown((int)FpsHelper.Run(pipe)); return; }
         if (e.Args is ["--selftest", var blocked] && !Environment.ProcessPath!.Contains("DynamicIsland-build")) { File.WriteAllText(blocked, "只能在編譯資料夾裡測，才不會動到使用者的設定檔"); Shutdown(9); return; }
         if (e.Args is ["--selftest", var report]) { Shutdown(SelfTest.Run(report)); return; }
 
+        if (e.Args is ["--selftest-online", var on]) { Shutdown(SelfTest.RunOnline(on)); return; }
         if (e.Args is ["--selftest-ai", var ans]) { Shutdown(SelfTest.RunAi(ans)); return; }
 
         AppDomain.CurrentDomain.UnhandledException += (_, x) => Log.Write("未處理的錯誤", x.ExceptionObject as Exception);
@@ -39,7 +42,7 @@ public partial class App : Application
         if (!first && e.Args is not ["--shots", _]) { Shutdown(); return; }
 
         Settings.ReadOnly = e.Args is ["--shots", _];
-        var cfg = Settings.ReadOnly ? new Settings() : Settings.Load();
+        var cfg = Settings.Load(); if (Settings.ReadOnly) cfg = new();
         win = new IslandWindow(cfg, stop.Token);
         tray = new Tray(cfg, win, Quit);
         win.Show();

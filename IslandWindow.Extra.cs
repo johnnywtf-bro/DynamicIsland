@@ -13,7 +13,7 @@ namespace DynamicIsland;
 public partial class IslandWindow
 {
     SettingsWindow? settings; internal event Action? SettingsChanged;
-    internal string ActiveHotkey { get; private set; } = "";
+    internal string ActiveHotkey { get; private set; } = ""; internal string SnipHotkey { get; private set; } = "";
     internal AiService Ai => ai; internal WeatherService WeatherInfo => weather;
 
     public void OpenSettings()
@@ -38,10 +38,11 @@ public partial class IslandWindow
     }
     static SolidColorBrush? Try(string s) { try { return s == "" ? null : Paint.Of(s); } catch (FormatException) { return null; } }
 
-    internal List<Tab> AllTabs() => cfg.TabOrder.Concat(tabs.Select(t => t.Id)).Distinct().ToList();
-    List<Tab> VisibleTabs() { var v = AllTabs().Where(t => !cfg.HiddenTabs.Contains(t)).ToList(); return v.Count > 0 ? v : [Tab.System]; }
+    /// 組的順序看設定裡的頁面順序；一組裡的頁面全關掉，那組就不顯示。
+    internal List<Group> AllGroups() => cfg.TabOrder.Where(t => t != Tab.Remind).Select(GroupOf).Concat(Groups).Distinct().ToList();
+    List<Tab> VisibleTabs() { var v = AllGroups().SelectMany(g => g.Pages).Where(t => !cfg.HiddenTabs.Contains(t)).ToList(); return v.Count > 0 ? v : [Tab.System]; }
     internal int ShownTabs => Tabs.Children.Count;
-    void ArrangeTabs() { Tabs.Children.Clear(); foreach (var t in VisibleTabs()) Tabs.Children.Add(tabButtons[t]); }
+    void ArrangeTabs() { Tabs.Children.Clear(); foreach (var g in VisibleTabs().Select(GroupOf).Distinct()) Tabs.Children.Add(tabButtons[g]); }
 
     string Idle(string key) => key switch
     {
@@ -58,6 +59,9 @@ public partial class IslandWindow
         Native.UnregisterHotKey(hwnd, 1); ActiveHotkey = "";
         foreach (var name in cfg.Hotkey != "" ? [cfg.Hotkey] : new[] { "Ctrl+Alt+Space", "Ctrl+Alt+I", "Ctrl+Alt+Q" })
             if (ParseHotkey(name) is { } k && Native.RegisterHotKey(hwnd, 1, k.Mod | 0x4000, k.Vk)) { ActiveHotkey = name; break; }
+        Native.UnregisterHotKey(hwnd, 2); SnipHotkey = "";
+        foreach (var name in new[] { "Ctrl+Alt+O", "Ctrl+Alt+J", "Ctrl+Alt+Y" }) if (name != ActiveHotkey && ParseHotkey(name) is { } k && Native.RegisterHotKey(hwnd, 2, k.Mod | 0x4000, k.Vk)) { SnipHotkey = name; break; }
+        ASnip.ToolTip = "框選畫面，抓出文字再翻譯或解釋" + (SnipHotkey == "" ? "" : $"（{SnipHotkey}）");
         AHint.Text = ActiveHotkey == "" ? "問我任何事…" : $"問我任何事…（{ActiveHotkey}）"; return ActiveHotkey != "";
     }
     internal static (uint Mod, uint Vk)? ParseHotkey(string s)
@@ -92,9 +96,7 @@ public partial class IslandWindow
         Quick("Lock", "\uE72E", "鎖定電腦", () => Native.LockWorkStation());
         FillShortcuts(); FillPresets(); BuildMorePages();
 
-        TPlay.Click += (_, _) => { timer.Toggle(); RefreshTimer(); }; TAdd.Click += (_, _) => { timer.Add(TimeSpan.FromMinutes(1)); RefreshTimer(); }; TStop.Click += (_, _) => { timer.Stop(); RefreshTimer(); };
-        OInput.PreviewMouseLeftButtonDown += (_, _) => StartTyping(OInput); OInput.TextChanged += (_, _) => OHint.Visibility = OInput.Text == "" ? Visibility.Visible : Visibility.Collapsed;
-        OInput.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; AddTodo(); } }; OAdd.Click += (_, _) => AddTodo();
+        TPlay.Click += (_, _) => { timer.Toggle(); RefreshTimer(); }; TAdd.Click += (_, _) => { timer.Add(TimeSpan.FromMinutes(1)); RefreshTimer(); }; TStop.Click += (_, _) => { timer.Stop(); RefreshTimer(); Refit(); };
     }
 
     void Quick(string id, string icon, string name, Action go)
@@ -163,7 +165,7 @@ public partial class IslandWindow
         foreach (var (name, min) in new[] { ("番茄鐘", cfg.FocusMinutes), ("休息", cfg.BreakMinutes), ("倒數", 3.0), ("倒數", 10), ("倒數", 30), ("倒數", 60) })
         {
             var b = new Button { Style = (Style)FindResource("Btn"), Background = (Brush)FindResource("Card"), Padding = new(12, 7, 12, 7), Margin = new(0, 0, 6, 6), Content = name == "倒數" ? $"{min:0} 分鐘" : $"{name} {min:0} 分" };
-            b.Click += (_, _) => { timer.Start(name, TimeSpan.FromMinutes(min)); RefreshTimer(); }; LPreset.Children.Add(b);
+            b.Click += (_, _) => { timer.Start(name, TimeSpan.FromMinutes(min)); RefreshTimer(); Refit(); }; LPreset.Children.Add(b);
         }
     }
 
@@ -172,6 +174,7 @@ public partial class IslandWindow
         bool on = timer.Active; LPreset.Visibility = on ? Visibility.Collapsed : Visibility.Visible; TButtons.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         TLabel.Text = on ? timer.Label : "要計時多久？"; TInfo.Text = !on ? "番茄鐘的長度可以在設定裡改" : timer.Paused ? "暫停中" : $"{DateTime.Now + timer.Remaining:HH:mm} 結束";
         TPlay.Content = timer.Paused ? "\uE768" : "\uE769"; TPlay.ToolTip = timer.Paused ? "繼續" : "暫停";
+        SFocus.Text = $"今天專注 {Mins(stats.Focus(1))}\n這七天 {Mins(stats.Focus(7))}"; SFocusBars.Set(stats.FocusDays(), Tint(Paint.Red));
         TDial.Set(on ? 100 * timer.Remaining / timer.Total : 0, on ? Clock(timer.Remaining) : "0:00", Tint(Paint.Red));
     }
 
@@ -181,26 +184,5 @@ public partial class IslandWindow
         DDate.Text = DateTime.Now.ToString("M 月 d 日"); DWeek.Text = DateTime.Now.ToString("dddd");
         var w = weather.Now; WIcon.Text = w?.Icon ?? ""; WIcon.Visibility = w == null ? Visibility.Collapsed : Visibility.Visible; WTemp.Visibility = WIcon.Visibility; if (w != null) WIcon.Foreground = Paint.Of(w.Color);
         WTemp.Text = w == null ? "" : $"{w.Place} {w.Temp:0}°"; WInfo.Text = w != null ? $"{w.Text} · {w.Low:0}~{w.High:0}° · 降雨 {w.Rain}%" : cfg.City.Trim() == "" ? "在設定裡填城市就會顯示天氣" : weather.Status != "" ? weather.Status : "讀取天氣中…";
-    }
-
-    void AddTodo()
-    {
-        var s = OInput.Text.Trim(); if (s == "") return;
-        OInput.Clear(); cfg.Todos.Insert(cfg.Todos.FindIndex(t => t.Done) is >= 0 and var i ? i : cfg.Todos.Count, new() { Text = s }); cfg.Save(); FillTodos(); Refit();
-    }
-
-    void FillTodos()
-    {
-        LTodo.Children.Clear(); if (cfg.Todos.Count == 0) { LTodo.Children.Add(new TextBlock { Text = "今天沒有待辦，好好休息", Foreground = Paint.Dim, TextAlignment = TextAlignment.Center, Margin = new(0, 14, 0, 14) }); return; }
-        foreach (var d in cfg.Todos.ToArray())
-        {
-            var p = new DockPanel(); var x = new Button { Style = (Style)FindResource("IconBtn"), Content = "\uE711", FontSize = 11, Width = 28, Height = 28, Foreground = Paint.Dim, ToolTip = "刪除" }; DockPanel.SetDock(x, Dock.Right); p.Children.Add(x);
-            x.Click += (_, _) => { cfg.Todos.Remove(d); cfg.Save(); FillTodos(); Refit(); };
-            var row = new DockPanel(); row.Children.Add(new TextBlock { Text = d.Done ? "\uE73D" : "\uE739", FontFamily = (FontFamily)FindResource("Ico"), FontSize = 16, Foreground = d.Done ? Paint.Green : Paint.Dim, Margin = new(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
-            row.Children.Add(new TextBlock { Text = d.Text, TextWrapping = TextWrapping.Wrap, Foreground = d.Done ? Paint.Dim : Paint.Ink, TextDecorations = d.Done ? TextDecorations.Strikethrough : null, VerticalAlignment = VerticalAlignment.Center });
-            var b = new Button { Style = (Style)FindResource("Btn"), Content = row, Padding = new(8, 5, 8, 5), HorizontalContentAlignment = HorizontalAlignment.Stretch }; p.Children.Add(b);
-            b.Click += (_, _) => { d.Done = !d.Done; cfg.Todos = [.. cfg.Todos.Where(t => !t.Done), .. cfg.Todos.Where(t => t.Done)]; cfg.Save(); FillTodos(); };
-            LTodo.Children.Add(p);
-        }
     }
 }

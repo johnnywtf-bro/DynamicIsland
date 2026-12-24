@@ -57,6 +57,11 @@ public sealed class Settings
     public bool MinecraftGuard { get; set; } = true;
     public int MinecraftWarnHearts { get; set; } = 3;
     public string OllamaUrl { get; set; } = "http://127.0.0.1:11434";
+    public bool OnlineAi { get; set; }                                  // false＝本機 Ollama，true＝線上服務
+    public string OnlineUrl { get; set; } = "https://api.deepseek.com/v1";
+    public string OnlineModel { get; set; } = "";
+    public string OnlineKey { get; set; } = "";                         // 用 Windows 帳號加密過，別台電腦解不開
+    public string OcrLanguage { get; set; } = "";                       // 空白＝跟著 Windows
     public string OllamaModel { get; set; } = "";                       // 空白＝自動挑
     public bool SpeakAnswers { get; set; }
     public List<string> ExtraGameProcesses { get; set; } = new();       // 不是 Steam 的遊戲，填執行檔名（不用 .exe）
@@ -69,10 +74,21 @@ public sealed class Settings
     };
 
     public static string FilePath { get; private set; } = "";
+    public static string Dir => Path.GetDirectoryName(FilePath)!;
+
+    /// 平常存在 exe 旁邊，整個資料夾帶走就能搬家；放在 Program Files、唯讀光碟等不能寫的地方時，改存到使用者資料夾。
+    public static string PickDir(string beside)
+    {
+        try { var probe = Path.Combine(beside, $".write-{Environment.ProcessId}"); using (new FileStream(probe, FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { } return beside; }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+        {
+            var own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DynamicIsland"); Directory.CreateDirectory(own); return own;
+        }
+    }
 
     public static Settings Load()
     {
-        var dir = Path.GetDirectoryName(Environment.ProcessPath)!;
+        var dir = PickDir(Path.GetDirectoryName(Environment.ProcessPath)!);
         FilePath = Path.Combine(dir, "settings.json");
         try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new(); }
         catch (Exception e)
@@ -86,13 +102,15 @@ public sealed class Settings
 
     /// 拍圖測試時用假資料，不可以寫進使用者的設定檔。
     public static bool ReadOnly;
+    /// 測試用：假裝這台電腦沒有 NVIDIA、Steam、Ollama。
+    public static readonly bool Bare = Environment.GetEnvironmentVariable("DYNAMICISLAND_BARE") == "1";
 
     /// 恢復預設，但待辦、提醒、捷徑和暫存區是使用者自己打的內容，要留著。
     public void Reset()
     {
         var fresh = new Settings();
         foreach (var p in typeof(Settings).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-            if (p.Name is not (nameof(Todos) or nameof(Shortcuts) or nameof(Reminders) or nameof(Shelf))) p.SetValue(this, p.GetValue(fresh));
+            if (p.Name is not (nameof(Todos) or nameof(Shortcuts) or nameof(Reminders) or nameof(Shelf) or nameof(OnlineKey) or nameof(OnlineUrl) or nameof(OnlineModel))) p.SetValue(this, p.GetValue(fresh));
     }
 
     public void Save()

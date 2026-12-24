@@ -21,7 +21,11 @@ public partial class IslandWindow
         FClear.Click += (_, _) => { cfg.Shelf.Clear(); ShelfChanged(); }; DragSource(FAll, () => cfg.Shelf.ToArray());
 
         RInput.PreviewMouseLeftButtonDown += (_, _) => StartTyping(RInput);
-        RInput.TextChanged += (_, _) => { RHint.Visibility = RInput.Text == "" ? Visibility.Visible : Visibility.Collapsed; var w = WhenParser.Parse(RInput.Text, DateTime.Now); if (w.Found || !picked) { (rAt, rRepeat) = (w.At, w.Repeat); picked = false; } DrawComposer(); };
+        RInput.TextChanged += (_, _) =>
+        {
+            RHint.Visibility = RInput.Text == "" ? Visibility.Visible : Visibility.Collapsed; if (RInput.Text == "") picked = timed = false;
+            var w = WhenParser.Parse(RInput.Text, DateTime.Now); if (!picked) { timed = w.Found; (rAt, rRepeat) = (w.At, w.Repeat); } DrawComposer(); // 手動調過就不再猜
+        };
         RInput.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; AddReminder(); } }; RAdd.Click += (_, _) => AddReminder();
 
         blue.Changed += () => Dispatcher.BeginInvoke(() => { FillBlue(); LowBattery(); Refresh(); if (tab == Tab.Control) Refit(); });
@@ -96,7 +100,7 @@ public partial class IslandWindow
     }
 
     // ───────── 提醒 ─────────
-    DateTime rAt = DateTime.Now.AddHours(1); Repeat rRepeat; int rEarly; bool picked;
+    DateTime rAt = DateTime.Now.AddHours(1); Repeat rRepeat; int rEarly; bool picked, timed;
     static readonly int[] Earlies = [0, 5, 10, 30, 60, 1440];
     static string EarlyName(int m) => m switch { 0 => "準時", >= 1440 => $"提早 {m / 1440} 天", >= 60 => $"提早 {m / 60} 小時", _ => $"提早 {m} 分" };
     static string RepeatName(Repeat r) => r switch { Repeat.Daily => "每天", Repeat.Weekdays => "平日", Repeat.Weekly => "每週", _ => "只一次" };
@@ -105,6 +109,7 @@ public partial class IslandWindow
     void DrawComposer()
     {
         RRow.Children.Clear(); if (RInput.Text == "" && !picked) rAt = WhenParser.Parse("", DateTime.Now).At;
+        if (!timed) { RRow.Children.Add(Chip("＋ 加上提醒時間", () => { timed = picked = true; DrawComposer(); })); return; }
         void Step(string text, Action down, Action up)
         {
             var p = new StackPanel { Orientation = Orientation.Horizontal }; p.Children.Add(Tiny("\uE76B", "往前", () => { down(); Picked(); })); p.Children.Add(new TextBlock { Text = text, FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, MinWidth = 40, TextAlignment = TextAlignment.Center }); p.Children.Add(Tiny("\uE76C", "往後", () => { up(); Picked(); }));
@@ -116,16 +121,22 @@ public partial class IslandWindow
         Step(rAt.ToString("HH:mm"), () => Clock15(rAt.Minute % 15 == 0 ? -1 : 0), () => Clock15(1));
         var a = Chip(RepeatName(rRepeat), () => { rRepeat = (Repeat)(((int)rRepeat + 1) % 4); Picked(); }, rRepeat != Repeat.None); a.ToolTip = "按一下換重複方式"; RRow.Children.Add(a);
         var b = Chip(EarlyName(rEarly), () => { rEarly = Earlies[(Array.IndexOf(Earlies, rEarly) + 1) % Earlies.Length]; Picked(); }, rEarly > 0); b.ToolTip = "按一下換提早多久，提早和準時都會提醒"; RRow.Children.Add(b);
+        RRow.Children.Add(Tiny("\uE711", "不要提醒，只記成待辦", () => { timed = false; picked = true; DrawComposer(); }));
         if (rAt <= DateTime.Now) RRow.Children.Add(new TextBlock { Text = "這個時間已經過了，往後調一下", FontSize = 12, Foreground = Paint.Red, Margin = new(8, 4, 0, 2) });
     }
 
     void AddReminder()
     {
         if (RInput.Text.Trim() == "") { StartTyping(RInput); return; }
+        if (!timed)
+        {
+            int at = cfg.Todos.FindIndex(t => t.Done); cfg.Todos.Insert(at >= 0 ? at : cfg.Todos.Count, new() { Text = RInput.Text.Trim() });
+            cfg.Save(); RInput.Clear(); FillTodos(); Refit(); return;
+        }
         if (rAt <= DateTime.Now) { DrawComposer(); return; }
         var text = WhenParser.Parse(RInput.Text, DateTime.Now).Text; bool soon = rEarly > 0 && DateTime.Now >= rAt.AddMinutes(-rEarly);
         cfg.Reminders.Add(new() { Text = text == "" ? "提醒" : text, At = rAt, Repeat = rRepeat, Early = rEarly, EarlyDone = soon }); cfg.Save();
-        picked = false; rEarly = 0; RInput.Clear(); FillReminders(); DrawComposer(); Refit();
+        picked = timed = false; rEarly = 0; RInput.Clear(); FillTodos(); DrawComposer(); Refit();
     }
     Reminder? NextReminder() => cfg.Reminders.Where(r => !r.Done && r.At > DateTime.Now).MinBy(r => r.At);
 
@@ -133,23 +144,35 @@ public partial class IslandWindow
     {
         var now = DateTime.Now; bool any = false;
         foreach (var r in cfg.Reminders)
-            if (r.Check(now) is { } say) { any = true; if (cfg.TimerSound) System.Media.SystemSounds.Exclamation.Play(); Push(new("\uE823", r.Text, say, Paint.Orange, 10, true, Tab.Remind)); }
+            if (r.Check(now) is { } say) { any = true; if (cfg.TimerSound) System.Media.SystemSounds.Exclamation.Play(); Push(new("\uE823", r.Text, say, Paint.Orange, 10, true, Tab.Today)); }
         if (cfg.Reminders.RemoveAll(r => r.Done && now - r.At > TimeSpan.FromDays(2)) > 0) any = true;
-        if (any) { cfg.Save(); if (tab == Tab.Remind) { FillReminders(); Refit(); } }
+        if (any) { cfg.Save(); if (tab == Tab.Today) { FillTodos(); Refit(); } }
     }
 
-    void FillReminders()
+    /// 有時間的在上面照時間排，沒時間的在下面，做完的沉到最底。
+    void FillTodos()
     {
-        LRemind.Children.Clear();
-        if (cfg.Reminders.Count == 0) { LRemind.Children.Add(new TextBlock { Text = "還沒有提醒\n可以寫「每週三 9:10 影像處理」或「20 分鐘後 關火」", Foreground = Paint.Dim, TextAlignment = TextAlignment.Center, LineHeight = 22, Margin = new(0, 10, 0, 6) }); return; }
+        LTodo.Children.Clear();
+        if (cfg.Todos.Count + cfg.Reminders.Count == 0) { LTodo.Children.Add(new TextBlock { Text = "今天沒有事情，好好休息", Foreground = Paint.Dim, TextAlignment = TextAlignment.Center, Margin = new(0, 14, 0, 14) }); return; }
+        void Again() { cfg.Save(); FillTodos(); Refit(); }
+        void Line(string icon, Brush color, string tip, Action? check, string text, string info, bool done, UIElement? side, Action remove)
+        {
+            var p = new DockPanel { Margin = new(0, 0, 4, 0) }; var x = Tiny("\uE711", "刪除", remove); DockPanel.SetDock(x, Dock.Right); p.Children.Add(x); if (side != null) { DockPanel.SetDock(side, Dock.Right); p.Children.Add(side); }
+            var row = new DockPanel(); row.Children.Add(new TextBlock { Text = icon, FontFamily = (FontFamily)FindResource("Ico"), FontSize = 16, Foreground = color, Margin = new(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
+            var s = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; s.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = done ? Paint.Dim : Paint.Ink, TextDecorations = done ? TextDecorations.Strikethrough : null }); if (info != "") s.Children.Add(Txt(info, 11.5, Paint.Dim)); row.Children.Add(s);
+            var b = new Button { Style = (Style)FindResource("Btn"), Content = row, Padding = new(8, 5, 8, 5), HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = tip == "" ? null : tip }; if (check != null) b.Click += (_, _) => check(); else b.Cursor = Cursors.Arrow; p.Children.Add(b); LTodo.Children.Add(p);
+        }
         foreach (var r in cfg.Reminders.OrderBy(r => r.Done ? 0 : 1).ThenBy(r => r.At))
         {
-            var p = new DockPanel(); void Side(UIElement e) { DockPanel.SetDock(e, Dock.Right); p.Children.Add(e); }
-            Side(Tiny("\uE711", "刪除", () => { cfg.Reminders.Remove(r); cfg.Save(); FillReminders(); Refit(); }));
-            if (r.Done) { var again = Chip("10 分鐘後再提醒", () => { r.At = DateTime.Now.AddMinutes(10); r.Early = 0; r.Done = false; cfg.Save(); FillReminders(); }); again.VerticalAlignment = VerticalAlignment.Center; Side(again); }
-            else { var t = Txt(Reminder.Left(r.At - DateTime.Now), 13, r.At - DateTime.Now < TimeSpan.FromHours(24) ? Paint.Orange : Paint.Ink, true); t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new(10, 0, 6, 0); Side(t); }
-            var s = new StackPanel(); s.Children.Add(Txt(r.Text, 13, r.Done ? Paint.Dim : null, true)); s.Children.Add(Txt(Join(r.At.ToString("M/d ddd HH:mm"), r.Done ? "已提醒" : r.Repeat == Repeat.None ? "" : RepeatName(r.Repeat), r.Early > 0 ? EarlyName(r.Early) : ""), 11.5, Paint.Dim)); p.Children.Add(s); LRemind.Children.Add(Card(p));
+            UIElement side; var left = r.At - DateTime.Now;
+            if (r.Done) { var again = Chip("10 分鐘後再提醒", () => { r.At = DateTime.Now.AddMinutes(10); r.Early = 0; r.Done = false; Again(); }); again.VerticalAlignment = VerticalAlignment.Center; side = again; }
+            else { var t = Txt(Reminder.Left(left), 12.5, left < TimeSpan.FromHours(24) ? Paint.Orange : Paint.Ink, true); t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new(8, 0, 4, 0); side = t; }
+            bool loop = r.Repeat != Repeat.None; Action done = () => { cfg.Reminders.Remove(r); cfg.Todos.Add(new() { Text = r.Text, Done = true }); Again(); };
+            Line(loop ? "\uE8EE" : "\uE739", loop ? Paint.Cyan : Paint.Dim, loop ? "會一直重複，不要了就按右邊刪除" : "做完了", loop ? null : done, r.Text, Join(r.At.ToString("M/d ddd HH:mm"), r.Done ? "已提醒" : loop ? RepeatName(r.Repeat) : "", r.Early > 0 ? EarlyName(r.Early) : ""), false, side, () => { cfg.Reminders.Remove(r); Again(); });
         }
+        foreach (var d in cfg.Todos.ToArray())
+            Line(d.Done ? "\uE73D" : "\uE739", d.Done ? Paint.Green : Paint.Dim, "", () => { d.Done = !d.Done; cfg.Todos = [.. cfg.Todos.Where(t => !t.Done), .. cfg.Todos.Where(t => t.Done)]; Again(); }, d.Text, "", d.Done, null, () => { cfg.Todos.Remove(d); Again(); });
+        if (cfg.Todos.Count(t => t.Done) > 2) LTodo.Children.Add(Chip("清掉做完的", () => { cfg.Todos.RemoveAll(t => t.Done); Again(); }));
     }
 
     int playTold;
@@ -208,7 +231,7 @@ public partial class IslandWindow
         var d = Drag(DragDrop.DropEvent, DragDropEffects.All); Check("放下後進暫存區，回報複製", cfg.Shelf.Count == 1 && d.Effects == DragDropEffects.Copy, d.Effects.ToString());
         d = Drag(DragDrop.DropEvent, DragDropEffects.Move); Check("來源只准搬移時不搬走原檔", d.Effects == DragDropEffects.None && cfg.Shelf.Count == 1);
 
-        cfg.Reminders.Clear(); Open(Tab.Remind); RInput.Text = "明天下午三點 交作業"; Check("打字自動填時間", rAt == DateTime.Today.AddDays(1).AddHours(15)); RAdd.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        cfg.Reminders.Clear(); cfg.Todos.Clear(); Open(Tab.Remind); RInput.Text = "買牛奶"; AddReminder(); Check("沒寫時間就是待辦", cfg.Todos.Count == 1 && cfg.Reminders.Count == 0); RInput.Text = "明天下午三點 交作業"; Check("打字自動填時間", rAt == DateTime.Today.AddDays(1).AddHours(15)); RAdd.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Check("加入提醒", cfg.Reminders.Count == 1 && cfg.Reminders[0].Text == "交作業" && RInput.Text == ""); keepUntil = DateTime.Now.AddMinutes(1);
         cfg.Reminders.Clear(); pop = null; typing = true; cfg.Reminders.Add(new() { Text = "測試", At = DateTime.Now }); cfg.TimerSound = false; Remind(); Check("打字時提醒先排隊", look == Look.Full && urgent.Count == 1); typing = false; Settle(); NextPop(); Check("打完字就跳出來", look == Look.Banner && BTitle.Text == "測試");
         for (int i = 0; i < 8 && uses.Count == 0; i++) await Task.Delay(500); sort = ProcSort.Cpu; Check("程式排行由大到小", ProcessService.Order(uses, sort).Take(5).Select(u => u.Cpu).ToArray() is { Length: 5 } c && c.SequenceEqual(c.OrderDescending()));
