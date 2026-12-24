@@ -51,6 +51,12 @@ public sealed class Settings
     public string HotkeySearch { get; set; } = "";
     public string HotkeyRecord { get; set; } = "";
     public string HotkeyNote { get; set; } = "";
+    public string HotkeyMark { get; set; } = "";
+    public MarkTool MarkTool { get; set; } = MarkTool.Arrow;            // 截圖標註上次用的
+    public string MarkColor { get; set; } = "#FF3B30";
+    public int MarkSize { get; set; } = 1;
+    public List<Services.Scene> Scenes { get; set; } = Services.Scenes.Defaults();
+    public Services.SceneOn? SceneOn { get; set; }
     public bool PhoneShare { get; set; } = true;                        // 手機可以下載暫存區的檔案
     // 網路、搜尋、剪貼簿
     public bool PopNetwork { get; set; } = true;
@@ -136,7 +142,7 @@ public sealed class Settings
     {
         var fresh = new Settings();
         foreach (var p in typeof(Settings).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-            if (p.Name is not (nameof(Todos) or nameof(Shortcuts) or nameof(Reminders) or nameof(Shelf) or nameof(Pins) or nameof(Welcomed) or nameof(RecordFolder) or nameof(OnlineKey) or nameof(OnlineUrl) or nameof(OnlineModel))) p.SetValue(this, p.GetValue(fresh));
+            if (p.Name is not (nameof(Todos) or nameof(Shortcuts) or nameof(Reminders) or nameof(Shelf) or nameof(Pins) or nameof(Welcomed) or nameof(Scenes) or nameof(SceneOn) or nameof(RecordFolder) or nameof(OnlineKey) or nameof(OnlineUrl) or nameof(OnlineModel))) p.SetValue(this, p.GetValue(fresh));
     }
 
     public void Save()

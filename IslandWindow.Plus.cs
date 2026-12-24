@@ -294,7 +294,7 @@ public partial class IslandWindow
         if (guide < GuideSteps - 1) { var skip = Chip("跳過", EndGuide); skip.Background = Brushes.Transparent; skip.HorizontalAlignment = HorizontalAlignment.Left; foot.Children.Add(skip); }
         var next = Chip(guide == GuideSteps - 1 ? "開始使用" : "下一步", () => GuideTo(guide + 1), true); next.Margin = new(0); next.HorizontalAlignment = HorizontalAlignment.Right; foot.Children.Add(next); LGuide.Children.Add(foot);
     }
-    static string GuideText(string group) => group switch { "系統" => "電腦狀態、斷線紀錄", "控制" => "音量、亮度、錄影", "音樂" => "切歌、看進度", "通知" => "所有程式的通知", "檔案" => "暫存、手機傳檔、剪貼簿", "今天" => "待辦、筆記、番茄鐘", "遊戲" => "遊玩時間、FPS", "搜尋" => "程式、檔案、計算", "AI" => "問問題、翻譯", _ => "" };
+    static string GuideText(string group) => group switch { "系統" => "電腦狀態、斷線紀錄", "控制" => "音量、情境、錄影", "音樂" => "切歌、看進度", "通知" => "所有程式的通知", "檔案" => "暫存、手機傳檔、剪貼簿", "今天" => "待辦、筆記、番茄鐘", "遊戲" => "遊玩時間、FPS", "搜尋" => "程式、檔案、計算", "AI" => "問問題、翻譯", _ => "" };
 
     // ───────── 開發用 ─────────
     void FakePlus()

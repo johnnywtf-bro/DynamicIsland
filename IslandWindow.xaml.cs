@@ -13,7 +13,7 @@ namespace DynamicIsland;
 
 public enum Tab { System, Control, Music, Notice, Download, Game, Timer, Today, Clip, Ai, Remind, Shelf, Procs, Mixer, Net, Record, Search, Phone, Note }
 enum Look { Compact, Banner, Full, Mini, Hidden }
-sealed record Pop(string Icon, string Title, string Text, Brush Color, double Seconds, bool Alert, Tab Tab, string Act = "", Action? Do = null);
+sealed record Pop(string Icon, string Title, string Text, Brush Color, double Seconds, bool Alert, Tab Tab, string Act = "", Action? Do = null, bool Mine = false); // Mine＝使用者自己剛按的，專注時也要讓他看到結果
 
 public partial class IslandWindow : Window
 {
@@ -91,7 +91,7 @@ public partial class IslandWindow : Window
         downloads.Completed += (n, s) => Ui(() => { if (cfg.PopDownload) Push(new("\uE73E", "下載完成", n, Paint.Green, cfg.PopSeconds, false, Tab.Download)); });
         games.Started += g => Ui(() => { if (cfg.PopGame) Push(new("\uE7FC", g.Name, "開始計時，玩得開心！", Paint.Orange, cfg.PopSeconds, false, Tab.Game)); });
         games.Ended += g => Ui(() => { if (cfg.PopGame) Push(new("\uE7FC", g.Name, "這次玩了 " + Span(DateTime.Now - g.Since), Paint.Orange, cfg.PopSeconds, false, Tab.Game)); LoadRecent(); });
-        games.FullscreenChanged += () => Ui(() => { if (look != Look.Full && look != Look.Banner) Settle(); });
+        games.FullscreenChanged += () => Ui(() => { if (look != Look.Full && look != Look.Banner && !snipping) Settle(); });
         guard.Danger += (a, b) => Ui(() => Push(new("\uEB52", a, b, Paint.Red, 4, true, Tab.Game)));
         clips.Changed += () => Ui(() => { if (tab == Tab.Clip) { FillClips(); Refit(); } });
         fps.Changed += () => Ui(Refresh); weather.Changed += () => Ui(() => { Refresh(); SettingsChanged?.Invoke(); });
@@ -133,6 +133,7 @@ public partial class IslandWindow : Window
             case Native.WM_HOTKEY when w == 3: OpenSearch(); break;
             case Native.WM_HOTKEY when w == 4: ToggleRecord(); break;
             case Native.WM_HOTKEY when w == 5: OpenNote(); break;
+            case Native.WM_HOTKEY when w == 6: StartMark(); break;
             case Native.WM_HOTKEY: if (look == Look.Full && tab == Tab.Ai) { StopTyping(); keepUntil = default; Settle(); } else { Open(Tab.Ai); StartTyping(AInput); } break;
             case Native.WM_SETTINGCHANGE: // 工作列搬到上面時要讓開
             case Native.WM_DISPLAYCHANGE: Dispatcher.BeginInvoke(Place, DispatcherPriority.Background); break;
@@ -167,7 +168,7 @@ public partial class IslandWindow : Window
 
     public void ApplySettings()
     {
-        Place(); Theme(); ArrangeTabs(); FillPresets();
+        Place(); Theme(); ArrangeTabs(); FillPresets(); FillScenes();
         if (!VisibleTabs().Contains(tab)) Select(VisibleTabs()[0]); else Select(tab);
         if (look is not (Look.Full or Look.Banner)) Settle(); Refresh();
     }
@@ -264,7 +265,7 @@ public partial class IslandWindow : Window
     {
         // 警告和提醒不能漏掉：正在打字、上一個還沒消失、或動態島被關掉時先排隊
         if (p.Alert) { if (urgent.Count < 10) urgent.Enqueue(p); if (enabled && guide < 0 && !typing && !dragOut && pop?.Alert != true) { pops.Clear(); popTimer.Stop(); ShowPop(urgent.Dequeue()); } return; }
-        if (Focusing) { if (p.Tab == Tab.Notice) held++; return; } // 專注時一般的先收著
+        if ((Focusing || Quiet) && !p.Mine) { if (p.Tab == Tab.Notice) { if (Focusing) held++; if (Quiet) sceneHeld++; } return; } // 專注和安靜的情境時，一般的先收著
         if (!enabled || guide >= 0 || look is Look.Full or Look.Hidden) return;
         if (pops.Count < 4) pops.Enqueue(p); NextPop();
     }
@@ -313,8 +314,8 @@ public partial class IslandWindow : Window
         else if (g != null) (icon, text, right, color, width) = ("\uE7FC", g.Name, Join(rate, Clock(DateTime.Now - g.Since)), Paint.Orange, 270);
         else
         {
-            var parts = cfg.IdleItems.Select(Idle).Where(s => s != "").ToList(); if (parts.Count == 0) parts.Add(Idle("Time"));
-            (icon, text, right, color) = ("\uE9D9", parts[0], Join(parts.Skip(1).ToArray()), Paint.Cyan);
+            var parts = cfg.IdleItems.Select(Idle).Where(s => s != "").ToList(); if (parts.Count == 0) parts.Add(Idle("Time")); var scene = SceneNow; if (scene != null) parts.Insert(0, Cut(scene.Name, 8));
+            (icon, text, right, color) = (scene?.Icon ?? "\uE9D9", parts[0], Join(parts.Skip(1).ToArray()), scene != null ? Paint.Purple : Paint.Cyan);
             // 數字每秒都在變，寬度差很多才跟著改，不然膠囊會一直抖
             double need = 66 + Paint.Text(text, 12.5, Paint.Ink, this).Width + (right == "" ? 0 : Paint.Text(right, 12, Paint.Ink, this).Width + 14);
             width = idleWidth = need > idleWidth || idleWidth - need > 30 ? Math.Clamp(Math.Ceiling(need / 10) * 10, 100, 470) : idleWidth;
@@ -543,7 +544,7 @@ public partial class IslandWindow : Window
         cfg.Reminders = [new() { Text = "交影像處理作業", At = DateTime.Now.AddDays(3).AddHours(5), Early = 60 }, new() { Text = "影像處理課", At = DateTime.Now.AddHours(20), Repeat = Repeat.Weekly }, new() { Text = "關火", At = DateTime.Now.AddMinutes(-2), Done = true }];
         cfg.Shelf = [Environment.ProcessPath!, @"C:\Windows\notepad.exe", @"C:\Windows", @"C:\Windows\Web\Wallpaper\Windows\img0.jpg", @"C:\Windows\win.ini"]; blue.Items = [new("", "soundcore V20i", true, 70), new("", "無線滑鼠", false, -1)]; FillBlue();
         Bubble("我的顯卡現在會太熱嗎？", true); Bubble("現在 49 度，很正常。超過 85 度我會主動提醒你。", false); ShowSnip("Image segmentation is the process of partitioning a digital image into multiple regions."); stats.Fake();
-        await ShotsLink(Save); FakePlus(); foreach (var t in tabs) { if (t.Id == Tab.Timer) { Open(t.Id); await Task.Delay(700); Save("tab-Timer-idle"); timer.Start("番茄鐘", TimeSpan.FromMinutes(25)); }
+        await ShotsLink(Save); await ShotsScene(Save, dir); FakePlus(); foreach (var t in tabs) { if (t.Id == Tab.Timer) { Open(t.Id); await Task.Delay(700); Save("tab-Timer-idle"); timer.Start("番茄鐘", TimeSpan.FromMinutes(25)); }
             Open(t.Id); keepUntil = DateTime.Now.AddMinutes(1); await Task.Delay(t.Id == Tab.Procs ? 4500 : 900); Refresh(); await Task.Delay(100); Save("tab-" + t.Id); }
         Settle(); await Task.Delay(600); Save("compact-timer");
         await ShotsPlus(Save); timer.Stop(); media.Current = null; downloads.Items = []; cfg.IdleItems = ["Time", "Weather", "Cpu", "Ram", "Net", "Battery"]; cfg.Accent = "#FF6B9E"; cfg.Background = "#1B1030"; ApplySettings(); await Task.Delay(700); Save("compact-custom");

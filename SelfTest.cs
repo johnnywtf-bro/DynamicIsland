@@ -96,6 +96,7 @@ static class SelfTest
             // 音量、亮度：讀出來再寫回同一個值，不改變使用者的設定
             double vol = Audio.Volume; Audio.Volume = vol; Check("音量", vol >= 0 && Math.Abs(Audio.Volume - vol) < 1.5, $"{vol}% 靜音={Audio.Muted} 麥克風靜音={Audio.MicMuted}");
             double lit = Brightness.Get(); if (lit >= 0) { Brightness.Set(lit); await Task.Delay(300); } o.Add($"資訊 亮度 {lit} -> {Brightness.Get()}"); o.Add("資訊 電池 " + Battery.Read());
+            var real = Scenes.Read(); var quiet = new Scene { Volume = real.Volume >= 4 ? real.Volume - 2 : real.Volume + 2 }; var went = Scenes.Enter(quiet, real) with { Muted = real.Muted }; Scenes.Write(real, went); var mid = Scenes.Read(); var home = Scenes.Leave(new() { Before = real, Set = went }, mid); Scenes.Write(mid, home); var end = Scenes.Read(); Check("情境真的調到音量再還原", real.Volume < 0 || Math.Abs(mid.Volume - went.Volume) < 1.5 && Math.Abs(end.Volume - real.Volume) < 1.5 && end.Muted == real.Muted && end.MicMuted == real.MicMuted, $"{real.Volume} → {mid.Volume} → {end.Volume}");
             var we = new WeatherService(new Settings { City = "臺北市" }); await we.Update(); Check("天氣", we.Now != null, $"{we.Now} {we.Status}");
             var wt = new WeatherService(new Settings { City = "台南" }); await wt.Update(); var wj = new WeatherService(new Settings { City = "東京" }); await wj.Update(); Check("天氣：台南、東京", wt.Now != null && wj.Now != null, $"{wt.Now} {wj.Now}");
             var wx = new WeatherService(new Settings { City = "qqzzxxyy" }); await wx.Update(); Check("找不到的城市", wx.Now == null && wx.Status.Contains("找不到"), wx.Status);

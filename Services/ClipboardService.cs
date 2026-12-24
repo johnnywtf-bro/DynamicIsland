@@ -63,5 +63,11 @@ public sealed class ClipboardService
         try { mine = c.Text ?? ""; if (c.Text != null) Clipboard.SetDataObject(c.Text, true); else if (c.Image != null) Clipboard.SetImage(c.Image); return true; }
         catch (Exception e) { Log.Write("複製回剪貼簿", e); return false; }
     }
+    /// 同時放一般點陣圖和 PNG，聊天軟體和瀏覽器會挑 PNG，不會變色也不會糊。
+    public bool CopyImage(BitmapSource img)
+    {
+        try { var m = new MemoryStream(); var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(img)); e.Save(m); m.Position = 0; var d = new DataObject(); d.SetImage(img); d.SetData("PNG", m); Clipboard.SetDataObject(d, true); return true; }
+        catch (Exception e) { Log.Write("複製截圖", e); return false; }
+    }
     public void Clear() { Items.Clear(); Changed?.Invoke(); }
 }

@@ -65,7 +65,7 @@
             </StackPanel>
 
             <!-- 控制 -->
-            <StackPanel x:Name="PControl">
+            <ScrollViewer x:Name="PControl" VerticalScrollBarVisibility="Auto" MaxHeight="330"><StackPanel>
               <Border Background="{StaticResource Card}" CornerRadius="14" Padding="8,6">
                 <StackPanel>
                   <DockPanel>
@@ -81,9 +81,10 @@
                   <StackPanel x:Name="LBlue"/>
                 </StackPanel>
               </Border>
+              <WrapPanel x:Name="LScene" Margin="0,8,0,-4"/>
               <UniformGrid x:Name="LQuick" Columns="5" Margin="-3,6,-3,0"/>
               <UniformGrid x:Name="LShort" Columns="6" Margin="-3,4,-3,0"/>
-            </StackPanel>
+            </StackPanel></ScrollViewer>
 
             <!-- 音量 -->
             <StackPanel x:Name="PMixer">

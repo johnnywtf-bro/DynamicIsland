@@ -27,7 +27,7 @@ public sealed class SettingsWindow : Window
         sections = new()
         {
             ["外觀"] = ("\uE790", Look), ["膠囊"] = ("\uE7C4", Pill), ["頁面"] = ("\uE8A9", Pages), ["提醒"] = ("\uEA8F", Alerts), ["遊戲"] = ("\uE7FC", Games),
-            ["計時與天氣"] = ("\uE916", Daily), ["專注"] = ("\uE7B3", FocusPage), ["快捷鍵"] = ("\uE765", HotkeyPage), ["錄影與搜尋"] = ("\uE7C8", RecordPage), ["捷徑"] = ("\uE71B", Shortcuts), ["AI"] = ("\uE8BD", AiPage), ["其他"] = ("\uE712", Other)
+            ["計時與天氣"] = ("\uE916", Daily), ["專注"] = ("\uE7B3", FocusPage), ["情境"] = ("\uE708", ScenePage), ["快捷鍵"] = ("\uE765", HotkeyPage), ["錄影與搜尋"] = ("\uE7C8", RecordPage), ["捷徑"] = ("\uE71B", Shortcuts), ["AI"] = ("\uE8BD", AiPage), ["其他"] = ("\uE712", Other)
         };
         var g = new Grid(); g.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new());
         scroll = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }; Grid.SetColumn(scroll, 1); g.Children.Add(new ScrollViewer { Content = nav, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false }); g.Children.Add(scroll); Content = g;
@@ -197,6 +197,20 @@ public sealed class SettingsWindow : Window
         page.Children.Add(AtLeft(Button(Text("選擇程式…"), () => { if (Pick("執行檔|*.exe") is { } f) { var n = Path.GetFileNameWithoutExtension(f); if (!cfg.FocusApps.Contains(n)) cfg.FocusApps.Add(n); Apply(); Go(now); } }, true)));
     }
 
+    string scene = "";
+    void ScenePage()
+    {
+        Head("情境", "按一下就一起切換，再按一次回到原本的樣子。在「控制」頁和右下角小圖示的選單都能按"); void Again() => Dispatcher.BeginInvoke(() => Go(now));
+        var s = cfg.Scenes.FirstOrDefault(x => x.Id == scene) ?? cfg.Scenes.FirstOrDefault(); if (s != null) { Chips([.. cfg.Scenes.Select(x => (x.Id, x.Name))], k => k == s.Id, k => { scene = k; Again(); }, null); }
+        if (cfg.Scenes.Count < 10) page.Children.Add(AtLeft(Button(Text("新增情境"), () => { var n = new Services.Scene { Quiet = true }; for (int i = 2; cfg.Scenes.Any(x => x.Name == n.Name); i++) n.Name = $"新情境 {i}"; cfg.Scenes.Add(n); scene = n.Id; Apply(); Go(now); }, true))); if (s == null) return;
+        Head(s.Name, island.SceneNow == s ? "正在使用中，改完要關掉再打開才會生效" : ""); Input("名稱", "", () => s.Name, v => { if (v != "") s.Name = v.Length > 12 ? v[..12] : v; Apply(); Again(); });
+        var icons = new StackPanel { Orientation = Orientation.Horizontal }; foreach (var g in new[] { "\uE7BE", "\uE7FC", "\uE708", "\uE735", "\uE8D6", "\uE716", "\uE80F", "\uE821" }.Take(narrow ? 5 : 8)) { var b = Button(Glyph(g, 15, s.Icon == g ? Paint.Cyan : Paint.Dim), () => { s.Icon = g; Apply(); Go(now); }, s.Icon == g); b.Padding = new(7, 6, 7, 6); icons.Children.Add(b); } Row("圖示", "", icons);
+        Head("聲音"); One([(0, "音量不變"), (1, "靜音"), (2, "調到…")], () => s.Mute ? 1 : s.Volume != null ? 2 : 0, v => { s.Mute = v == 1; s.Volume = v == 2 ? s.Volume ?? 30 : null; Again(); }); if (!s.Mute && s.Volume != null) Slide("音量", 0, 100, 5, "%", () => s.Volume ?? 30, v => s.Volume = v);
+        Toggle("關掉麥克風", "", () => s.MicOff, v => s.MicOff = v); Head("螢幕", "只有筆電自己的螢幕能調，外接螢幕多半不支援"); One([(false, "亮度不變"), (true, "調到…")], () => s.Light != null, v => { s.Light = v ? s.Light ?? 50 : null; Again(); }); if (s.Light != null) Slide("亮度", 5, 100, 5, "%", () => s.Light ?? 50, v => s.Light = v);
+        Head("通知"); Toggle("動態島的通知先收著", "提醒、低電量這類重要的照樣會跳", () => s.Quiet, v => s.Quiet = v); Row("Windows 自己的彈出通知", "動態島擋不了，要開 Windows 的勿擾", Button(Text("打開設定"), () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:notifications") { UseShellExecute = true }); } catch (Exception e) { Log.Write("開 Windows 設定", e); } }, true));
+        page.Children.Add(AtLeft(Button(Text("刪除這個情境"), async () => { if (island.SceneNow == s) await island.UseScene(null); cfg.Scenes.Remove(s); scene = ""; Apply(); Go(now); }, true)));
+    }
+
     void RecordPage()
     {
         Head("螢幕錄影", "範圍、格式和聲音在「控制 › 錄影」頁選");
@@ -239,7 +253,7 @@ public sealed class SettingsWindow : Window
         Toggle("記錄剪貼簿", "只放在記憶體，關掉程式就清空；釘選的會存檔", () => cfg.WatchClipboard, v => cfg.WatchClipboard = v);
         Toggle("檔案拖出去後從暫存區移除", "只是從清單拿掉，原本的檔案不會動", () => cfg.ShelfAutoRemove, v => cfg.ShelfAutoRemove = v);
         Head("網路"); Input("Ping 哪裡", "1.1.1.1", () => cfg.PingHost, v => { cfg.PingHost = v == "" ? "1.1.1.1" : v; Apply(); });
-        Head("重新開始"); Row("新手教學", "", Button(Text("再看一次"), island.StartGuide, true)); Row("恢復預設值", "待辦、提醒、捷徑、暫存區和釘選會留著", Button(Text("恢復"), () => { if (MessageBox.Show(this, "要把所有設定恢復成預設值嗎？\n待辦、提醒、捷徑、暫存區和釘選會留著。", "動態島", MessageBoxButton.OKCancel) == MessageBoxResult.OK) { cfg.Reset(); island.BindHotkey(); island.VoiceIcon(); Apply(); Go(now); } }, true));
+        Head("重新開始"); Row("新手教學", "", Button(Text("再看一次"), island.StartGuide, true)); Row("恢復預設值", "待辦、提醒、捷徑、情境、暫存區和釘選會留著", Button(Text("恢復"), () => { if (MessageBox.Show(this, "要把所有設定恢復成預設值嗎？\n待辦、提醒、捷徑、情境、暫存區和釘選會留著。", "動態島", MessageBoxButton.OKCancel) == MessageBoxResult.OK) { cfg.Reset(); island.BindHotkey(); island.VoiceIcon(); Apply(); Go(now); } }, true));
     }
 
     // ───────── 零件 ─────────
@@ -351,7 +365,7 @@ public sealed class SettingsWindow : Window
             var rt = new RenderTargetBitmap((int)(c.ActualWidth * 1.5), (int)(c.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32); rt.Render(v);
             var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rt)); using var f = File.Create(Path.Combine(dir, $"set-{i++}.png")); enc.Save(f);
         }
-        string r; try { r = await Poke() + "\n" + await island.Poke() + "\n" + await island.PokePlus() + "\n" + await island.PokeFiles() + "\n" + await island.PokeLink(); } catch (Exception e) { r = "失敗 " + e; }
+        string r; try { r = await Poke() + "\n" + await island.Poke() + "\n" + await island.PokePlus() + "\n" + await island.PokeFiles() + "\n" + await island.PokeLink() + "\n" + await island.PokeScene(); } catch (Exception e) { r = "失敗 " + e; }
         File.WriteAllText(Path.Combine(dir, "poke.txt"), r + "\n");
     }
 }
