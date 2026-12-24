@@ -158,6 +158,7 @@
                 <Border x:Name="FAll" DockPanel.Dock="Right" Background="{StaticResource Card}" CornerRadius="10" Padding="10,3" Cursor="Hand" ToolTip="按住拖出去，一次拿走全部"><TextBlock Text="全部拖走" FontSize="12"/></Border>
                 <TextBlock x:Name="FInfo" FontSize="12" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
               </DockPanel>
+              <WrapPanel x:Name="FTools" DockPanel.Dock="Top" Margin="2,0,0,2"/>
               <ScrollViewer VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="LShelf"/></ScrollViewer>
             </DockPanel>
 

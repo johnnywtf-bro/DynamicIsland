@@ -305,6 +305,7 @@ public partial class IslandWindow
     }
     async Task ShotsPlus(Action<string> save)
     {
+        const string wall = @"C:\Windows\Web\Wallpaper\Windows\img0.jpg"; chosenFiles.Add(wall); Open(Tab.Shelf); await Task.Delay(700); save("files-a"); toolStep = "compress"; DrawTools(); Refit(); await Task.Delay(500); save("files-b"); toolStep = ""; toolSay = "做好了  ·  4.2 MB → 736 KB"; FillShelf(); Refit(); await Task.Delay(500); save("files-c"); chosenFiles.Clear(); toolSay = "";
         Open(Tab.Search); foreach (var (q, n) in new[] { ("10公里換英里", "a"), ("記事", "b"), ("", "c") }) { SInput.Text = q; await Task.Delay(n == "b" ? 3500 : 900); save("search-" + n); }
         ShowPop(new("\uE8C8", "複製了網址", "https://example.com/很長很長的一段網址會被切掉", Paint.Cyan, 30, false, Tab.Clip, "打開", () => { })); await Task.Delay(600); save("pop-act"); pop = null; popTimer.Stop();
         NagAbout("YouTube"); await Task.Delay(600); save("pop-focus"); pop = null; popTimer.Stop();

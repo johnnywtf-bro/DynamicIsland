@@ -54,6 +54,8 @@ static class SelfTest
                 && ClipKind.Of("C:\\Windows") == ClipSort.Path && ClipKind.Of("The cat sleeps on the chair.") == ClipSort.Foreign && ClipKind.Of("今日はとても寒いです") == ClipSort.Foreign && ClipKind.Of("int main() { return 0; } // hello there my friend") == ClipSort.Plain && ClipKind.Of("今天去買牛奶 milk") == ClipSort.Plain && ClipKind.Of("git commit -m fix bug now") == ClipSort.Foreign == false);
             var fo = new Settings { FocusApps = ["LeagueClient"] }; Check("專注偵測", FocusGuard.Find(fo, "chrome", "貓咪影片 - YouTube - Google Chrome", null) == "YouTube" && FocusGuard.Find(fo, "notepad", "YouTube 筆記", null) == null && FocusGuard.Find(fo, "chrome", "作業說明", null) == null && FocusGuard.Find(fo, "leagueclient", "", null) != null && FocusGuard.Find(fo, "x", "", "Dinkum") == "Dinkum");
 
+            foreach (var (t, n, want) in new[] { ("1-3, 5", 9, "1 2 3 5"), ("第2頁到第4頁", 9, "2 3 4"), ("8-", 9, "8 9"), ("-2", 9, "1 2"), ("３、１", 9, "3 1"), ("3-1", 9, "3 2 1"), ("10", 9, ""), ("0", 9, ""), ("a", 9, ""), ("", 9, "") }) Check("看懂頁數「" + t + "」", string.Join(" ", FileTools.ParsePages(t, n).Pages.Select(p => p + 1)) == want, FileTools.ParsePages(t, n).Why);
+
             // ── 截圖抓文字 ──
             o.Add("資訊 文字辨識語言 " + string.Join("、", ScreenText.Languages().Select(l => l.Name)));
             foreach (var (say, size) in new[] { ("影像處理的作業要在星期五以前交", 16), ("Image segmentation splits a picture into regions", 14) })
@@ -119,6 +121,23 @@ static class SelfTest
         var cfg = new Settings { OnlineAi = true, OnlineUrl = "http://127.0.0.1:11434/v1", OnlineKey = AiService.Lock("test") }; using var ai = new AiService(cfg); var text = "";
         try { Task.Run(async () => { var m = await ai.Models(); cfg.OnlineModel = m.First(x => x.StartsWith("qwen")); text = string.Join(",", m) + "\n"; await foreach (var p in ai.Ask("Image segmentation divides a picture into several regions.", "", false, default, AiService.Translator("Image segmentation"))) text += p; }).GetAwaiter().GetResult(); } catch (Exception e) { text += "錯誤 " + e; }
         File.WriteAllText(file, text); return text.Contains("影像") || text.Contains("圖像") ? 0 : 1;
+    }
+
+    /// 把資料夾裡的每個檔案都跑過一遍，結果放在同一個資料夾；對不對由外面的程式比對。
+    public static int RunFiles(string dir)
+    {
+        var o = new List<string>(); int bad = 0; var w = Stopwatch.StartNew();
+        string? Try(string what, Func<string?> go) { var t = w.ElapsedMilliseconds; try { var r = go(); o.Add($"{what}|{(r == null ? "沒有變小" : Path.GetFileName(r))}|{w.ElapsedMilliseconds - t}ms"); return r; } catch (FileToolException e) { o.Add($"{what}|訊息：{e.Message}|"); } catch (Exception e) { bad++; o.Add($"{what}|當掉：{e}|"); } return null; }
+        var all = Directory.GetFiles(dir).Order(StringComparer.Ordinal).ToArray(); var good = new List<string>(); var hash = all.ToDictionary(f => f, f => System.Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f))));
+        foreach (var f in all.Where(FileTools.IsPdf))
+        {
+            var n = Path.GetFileName(f); if (Try("整份 " + n, () => FileTools.ToPdf([f])) != null) good.Add(f); Try("第二頁 " + n, () => FileTools.Extract(f, [1], "2")); Try("轉圖片 " + n, () => Task.Run(() => FileTools.ToImages(f, null, default)).GetAwaiter().GetResult());
+        }
+        Try("全部合併", () => FileTools.ToPdf(good)); foreach (var f in all.Where(FileTools.IsImage)) { var n = Path.GetFileName(f); Try("壓縮 " + n, () => FileTools.Compress(f, 75, 2560)); Try("轉JPG " + n, () => FileTools.Convert(f, false)); Try("轉PNG " + n, () => FileTools.Convert(f, true)); Try("成PDF " + n, () => FileTools.ToPdf([f])); }
+        if (all.Any(f => Path.GetFileName(f).StartsWith("a_"))) Try("混合", () => FileTools.ToPdf([.. all.Where(f => Path.GetFileName(f).StartsWith("a_") || Path.GetFileName(f) is "p_classic.pdf")]));
+        using (var c = new CancellationTokenSource()) { int before = Directory.GetFileSystemEntries(dir).Length; bool stopped = false; try { FileTools.ToPdf(good, _ => c.Cancel(), c.Token); } catch (OperationCanceledException) { stopped = true; } if (!stopped || Directory.GetFileSystemEntries(dir).Length != before) { bad++; o.Add("取消後留下檔案||"); } }
+        if (hash.Any(h => System.Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(h.Key))) != h.Value)) { bad++; o.Add("原檔被改了||"); }
+        File.WriteAllLines(Path.Combine(dir, "report.txt"), o); return bad;
     }
 
     /// 錄主螢幕左上角一小塊：影片 5 秒、GIF 3 秒，同時用另一種方法截一張圖來比對。會播一個小到聽不見的音，確認聲音有錄到而且對得上時間。

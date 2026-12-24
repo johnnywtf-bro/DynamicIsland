@@ -53,15 +53,15 @@ public partial class IslandWindow
     }
     internal void AddToShelf(IEnumerable<string> files)
     {
-        foreach (var f in files) { cfg.Shelf.RemoveAll(x => x.Equals(f, StringComparison.OrdinalIgnoreCase)); cfg.Shelf.Insert(0, f); }
+        foreach (var f in files.Reverse()) { cfg.Shelf.RemoveAll(x => x.Equals(f, StringComparison.OrdinalIgnoreCase)); cfg.Shelf.Insert(0, f); }
         if (cfg.Shelf.Count > 60) cfg.Shelf.RemoveRange(60, cfg.Shelf.Count - 60); ShelfChanged();
     }
-    void ShelfChanged() { cfg.Save(); FillShelf(); Refit(); }
+    void ShelfChanged() { chosenFiles.RemoveAll(f => !cfg.Shelf.Contains(f)); cfg.Save(); FillShelf(); Refit(); }
 
-    void DragSource(FrameworkElement e, Func<string[]> files)
+    void DragSource(FrameworkElement e, Func<string[]> files, Action? click = null)
     {
         Point? from = null;
-        e.MouseLeftButtonDown += (_, x) => { from = x.GetPosition(this); x.Handled = true; }; e.MouseLeftButtonUp += (_, _) => from = null; e.MouseLeave += (_, x) => { if (x.LeftButton != MouseButtonState.Pressed) from = null; };
+        e.MouseLeftButtonDown += (_, x) => { from = x.GetPosition(this); x.Handled = true; }; e.MouseLeftButtonUp += (_, _) => { if (from != null) { from = null; click?.Invoke(); } }; e.MouseLeave += (_, x) => { if (x.LeftButton != MouseButtonState.Pressed) from = null; };
         e.MouseMove += (_, x) =>
         {
             if (from is not { } p || x.LeftButton != MouseButtonState.Pressed || (x.GetPosition(this) - p).Length < 6) return; from = null;
@@ -77,7 +77,7 @@ public partial class IslandWindow
 
     void FillShelf()
     {
-        LShelf.Children.Clear(); bool any = cfg.Shelf.Count > 0; FInfo.Text = any ? $"{cfg.Shelf.Count} 個，按住拖到別的視窗" : ""; FAll.Visibility = FClear.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        LShelf.Children.Clear(); DrawTools(); bool any = cfg.Shelf.Count > 0; FInfo.Text = any ? $"{cfg.Shelf.Count} 個" + (chosenFiles.Count > 0 ? $"，選了 {chosenFiles.Count} 個" : "，按住拖走，點一下選取") : ""; FAll.Visibility = FClear.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         if (!any) { LShelf.Children.Add(new TextBlock { Text = "把檔案拖到動態島上，先放在這裡\n換到別的視窗後再拖出去", Width = 450, Foreground = Paint.Dim, TextAlignment = TextAlignment.Center, LineHeight = 22, Margin = new(0, 14, 0, 0) }); return; }
         foreach (var f in cfg.Shelf)
         {
@@ -87,8 +87,9 @@ public partial class IslandWindow
             string info = !there ? "找不到了" : dir ? "資料夾" : ""; if (info == "") try { info = Size(new FileInfo(f).Length); } catch { }
             var z = Txt(info, 10.5, Paint.Dim); z.TextAlignment = TextAlignment.Center; s.Children.Add(z);
             var g = new Grid(); g.Children.Add(s); var x = Tiny("\uE711", "從清單拿掉（不會刪除檔案）", () => { cfg.Shelf.Remove(f); ShelfChanged(); }); x.Width = x.Height = 22; x.HorizontalAlignment = HorizontalAlignment.Right; x.VerticalAlignment = VerticalAlignment.Top; x.Margin = new(0, -6, -6, 0); g.Children.Add(x);
-            var b = new Border { Child = g, Background = (Brush)FindResource("Card"), CornerRadius = new(12), Padding = new(7, 9, 7, 7), Margin = new(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = f + "\n按住拖出去，按兩下打開" };
-            b.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) Run(f); }; DragSource(b, () => [f]); LShelf.Children.Add(b);
+            int nth = chosenFiles.IndexOf(f); if (nth >= 0) g.Children.Add(new Border { Width = 18, Height = 18, CornerRadius = new(9), Background = Paint.Green, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new(-3, -5, 0, 0), Child = new TextBlock { Text = $"{nth + 1}", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Paint.Of("#0A0A0C"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
+            var b = new Border { Child = g, Background = (Brush)FindResource("Card"), BorderThickness = new(1.5), BorderBrush = nth >= 0 ? Paint.Green : Brushes.Transparent, CornerRadius = new(12), Padding = new(5.5, 7.5, 5.5, 5.5), Margin = new(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = f + "\n點一下選取，按兩下打開，按住拖出去" };
+            b.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) Run(f); }; DragSource(b, () => chosenFiles.Contains(f) ? [.. chosenFiles] : [f], () => { if (!chosenFiles.Remove(f)) chosenFiles.Add(f); toolStep = ""; FillShelf(); Refit(); }); LShelf.Children.Add(b);
         }
     }
 

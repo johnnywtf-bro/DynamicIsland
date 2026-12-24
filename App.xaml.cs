@@ -17,6 +17,7 @@ public partial class App : Application
         if (e.Args is ["--selftest", var report]) { Shutdown(SelfTest.Run(report)); return; }
 
         if (e.Args is ["--selftest-record", var rec]) { Shutdown(SelfTest.RunRecord(rec)); return; }
+        if (e.Args is ["--selftest-files", var fdir]) { Shutdown(SelfTest.RunFiles(fdir)); return; }
         if (e.Args is ["--selftest-online", var on]) { Shutdown(SelfTest.RunOnline(on)); return; }
         if (e.Args is ["--selftest-ai", var ans]) { Shutdown(SelfTest.RunAi(ans)); return; }
 
@@ -50,6 +51,10 @@ public partial class App : Application
         if (!Settings.ReadOnly) { Listen("DynamicIsland.open", () => win.Open(null)); Listen("DynamicIsland.quit", () => Quit("更新程式")); }
         if (e.Args is ["--shots", var dir]) _ = win.TakeShots(dir).ContinueWith(_ => Dispatcher.Invoke(() => Quit("拍圖")));
     }
+
+    /// 該存的都存好了，直接結束。不等 Windows 元件自己收尾：PDF 元件有時會卡住，程式就會一直關不掉，下次也打不開。
+    protected override void OnExit(ExitEventArgs e) { base.OnExit(e); TerminateProcess(-1, (uint)e.ApplicationExitCode); }
+    [System.Runtime.InteropServices.DllImport("kernel32")] static extern bool TerminateProcess(nint process, uint code);
 
     readonly List<EventWaitHandle> signals = new();
     void Listen(string name, Action go)

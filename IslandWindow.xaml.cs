@@ -25,7 +25,7 @@ public partial class IslandWindow : Window
     internal readonly (Tab Id, string Icon, string Name, Brush Color, double Height)[] tabs =
     [
         (Tab.System, "\uE9D9", "狀態", Paint.Cyan, 246), (Tab.Procs, "\uE950", "程式排行", Paint.Purple, 352), (Tab.Net, "\uE774", "網路紀錄", Paint.Cyan, 380), (Tab.Control, "\uE9E9", "快速控制", Paint.Green, 300), (Tab.Mixer, "\uE767", "音量", Paint.Green, 380), (Tab.Record, "\uE7C8", "錄影", Paint.Red, 330), (Tab.Music, "\uE8D6", "音樂", Paint.Pink, 190), (Tab.Notice, "\uEA8F", "通知", Paint.Yellow, 300),
-        (Tab.Download, "\uE896", "下載", Paint.Green, 250), (Tab.Game, "\uE7FC", "遊戲", Paint.Orange, 268), (Tab.Timer, "\uE916", "計時器", Paint.Red, 224), (Tab.Today, "\uE787", "待辦與提醒", Paint.Yellow, 400), (Tab.Shelf, "\uE7B8", "暫存區", Paint.Green, 330), (Tab.Clip, "\uE77F", "剪貼簿", Paint.Cyan, 360), (Tab.Search, "\uE721", "搜尋", Paint.Cyan, 420), (Tab.Ai, "\uE8BD", "AI", Paint.Purple, 340)
+        (Tab.Download, "\uE896", "下載", Paint.Green, 250), (Tab.Game, "\uE7FC", "遊戲", Paint.Orange, 268), (Tab.Timer, "\uE916", "計時器", Paint.Red, 224), (Tab.Today, "\uE787", "待辦與提醒", Paint.Yellow, 400), (Tab.Shelf, "\uE7B8", "暫存區", Paint.Green, 384), (Tab.Clip, "\uE77F", "剪貼簿", Paint.Cyan, 360), (Tab.Search, "\uE721", "搜尋", Paint.Cyan, 420), (Tab.Ai, "\uE8BD", "AI", Paint.Purple, 340)
     ];
     /// 上方圖示一組一個；同一組有好幾頁時，下面再出現小分頁。
     internal sealed record Group(string Name, string Icon, Brush Color, Tab[] Pages);
@@ -172,7 +172,7 @@ public partial class IslandWindow : Window
     }
     public void CleanUp()
     {
-        rec.Finish(); net.Save(); tick.Stop(); bars.Stop(); fps.Stop(); ai.Dispose(); settings?.Close(); stats.Save(); cfg.Save();
+        toolBusy?.Cancel(); rec.Finish(); net.Save(); tick.Stop(); bars.Stop(); fps.Stop(); ai.Dispose(); settings?.Close(); stats.Save(); cfg.Save();
         Native.RemoveClipboardFormatListener(hwnd); PauseHotkey();
     }
 
@@ -212,7 +212,7 @@ public partial class IslandWindow : Window
         if (guide >= 0) { PGuide.Measure(new Size(498, double.PositiveInfinity)); return PGuide.DesiredSize.Height + 2; }
         double sub = SubTabs.Visibility == Visibility.Visible ? 36 : 0, max = tabs.First(t => t.Id == tab).Height, min = 170;
         if (tab is Tab.Control or Tab.Game or Tab.Timer or Tab.Mixer or Tab.Record) { var p = pages[tab]; p.Measure(new Size(462, double.PositiveInfinity)); return p.DesiredSize.Height + 72 + sub; }
-        (Panel? list, double extra) = tab switch { Tab.Shelf => (LShelf, 98), Tab.Notice => (LNotice, 70), Tab.Download => (LDown, 70), Tab.Clip => (LClip, 114), Tab.Search => (LFind, 114), Tab.Net => (LNet, NTools.Visibility == Visibility.Visible ? 180 : 150), Tab.Today => (LTodo, 218), _ => ((Panel?)null, 0.0) };
+        (Panel? list, double extra) = tab switch { Tab.Shelf => (LShelf, 98 + ToolsHeight()), Tab.Notice => (LNotice, 70), Tab.Download => (LDown, 70), Tab.Clip => (LClip, 114), Tab.Search => (LFind, 114), Tab.Net => (LNet, NTools.Visibility == Visibility.Visible ? 180 : 150), Tab.Today => (LTodo, 218), _ => ((Panel?)null, 0.0) };
         if (list == null) return max + sub;
         if (tab == Tab.Today) min = 260;
         list.Measure(new Size(458, double.PositiveInfinity));
@@ -255,7 +255,7 @@ public partial class IslandWindow : Window
         SubTabs.Children.Clear(); var inside = mine.Pages.Where(p => p == t || !cfg.HiddenTabs.Contains(p)).ToList(); SubTabs.Visibility = inside.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         if (inside.Count > 1) foreach (var p in inside) SubTabs.Children.Add(Chip(tabs.First(x => x.Id == p).Name, () => Select(p), p == t));
         if (typing) StopTyping(); sys.WatchRouter = t == Tab.Net; if (t == Tab.Mixer) ReadMixer(); if (t == Tab.Net) FillNet(); if (t == Tab.Record) FillRecord(); if (t == Tab.Search) { _ = search.Warm(); Find(); }
-        if (t == Tab.Notice) FillNotices(); if (t == Tab.Clip) FillClips(); if (t == Tab.Download) FillDownloads(); if (t == Tab.Today) { FillTodos(); DrawComposer(); } if (t == Tab.Shelf) FillShelf(); if (t == Tab.Procs) StartProcs(); if (t == Tab.Control) ReadControls(); if (t is Tab.Timer or Tab.Game) RefreshPage();
+        if (t == Tab.Notice) FillNotices(); if (t == Tab.Clip) FillClips(); if (t == Tab.Download) FillDownloads(); if (t == Tab.Today) { FillTodos(); DrawComposer(); } if (t == Tab.Shelf) { toolStep = ""; FillShelf(); } if (t == Tab.Procs) StartProcs(); if (t == Tab.Control) ReadControls(); if (t is Tab.Timer or Tab.Game) RefreshPage();
         if (look == Look.Full) { Show(Look.Full); Refresh(); }
     }
 
