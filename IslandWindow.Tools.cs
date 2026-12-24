@@ -8,15 +8,24 @@ namespace DynamicIsland;
 public partial class IslandWindow
 {
     bool snipping;
+    /// 讓使用者框一塊主螢幕，回傳當時的整張畫面和框的範圍；取消就是 null。
+    async Task<(int[]? Pixels, Int32Rect? Area)> PickArea(string say)
+    {
+        bool outer = snipping; snipping = true;
+        try
+        {
+            keepUntil = default; if (typing) StopTyping(); popTimer.Stop(); pop = null; Show(Look.Hidden); await Task.Delay(320); // 等動態島消失，才不會被拍進去
+            int w = Native.GetSystemMetrics(0), h = Native.GetSystemMetrics(1); var px = await Task.Run(() => Native.Capture(0, 0, w, h)); if (px == null) return (null, null);
+            var win = new SnipWindow(px, w, h, say); win.ShowDialog(); return (px, win.Picked);
+        }
+        finally { Settle(); snipping = outer; }
+    }
     async void StartSnip()
     {
         if (snipping || asking != null) return; snipping = true;
         try
         {
-            keepUntil = default; if (typing) StopTyping(); popTimer.Stop(); pop = null; Show(Look.Hidden); await Task.Delay(320); // 等動態島消失，才不會被拍進去
-            int w = Native.GetSystemMetrics(0), h = Native.GetSystemMetrics(1); var px = await Task.Run(() => Native.Capture(0, 0, w, h));
-            if (px == null) { Settle(); return; }
-            var win = new SnipWindow(px, w, h); win.ShowDialog(); Settle(); if (win.Picked is not { } r) return;
+            int w = Native.GetSystemMetrics(0); var (px, got) = await PickArea("拖曳框選要抓的文字，按 Esc 取消"); if (px == null || got is not { } r) return;
             string text; try { text = await ScreenText.Read(SnipWindow.Crop(px, w, r), r.Width, r.Height, cfg.OcrLanguage); } catch (InvalidOperationException e) { Open(Tab.Ai); Bubble(e.Message, false); return; }
             Open(Tab.Ai); keepUntil = DateTime.Now.AddSeconds(15); ShowSnip(text);
         }
@@ -35,7 +44,7 @@ public partial class IslandWindow
 
     // ───────── 統計 ─────────
     static string Mins(double m) => m >= 60 ? $"{(int)m / 60} 小時 {(int)m % 60} 分" : $"{(int)m} 分";
-    void Count() => stats.Tick(games.Current?.Name, timer.Active && !timer.Paused && timer.Label == "番茄鐘");
+    void Count() => stats.Tick(games.Current?.Name, timer.Active && !timer.Paused && timer.Label == Pomodoro);
     void FillPlayStats()
     {
         SPlay.Text = $"今天玩了 {Mins(stats.Play(1))}"; var top = stats.Top(7);

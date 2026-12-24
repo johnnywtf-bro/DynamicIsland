@@ -26,6 +26,8 @@ public sealed class Tray : IDisposable
             return i;
         }
         menu.Items.Add(Item("設定…", win.OpenSettings));
+        menu.Items.Add(Item("看教學", win.StartGuide));
+        menu.Items.Add(Item("開始／停止錄影", win.ToggleRecord));
         menu.Items.Add(Check("顯示動態島", () => win.Enabled, v => win.Enabled = v));
         menu.Items.Add(Item("移回螢幕正中央", () => { cfg.OffsetX = 0; cfg.Save(); win.ApplySettings(); }));
         menu.Items.Add(new Forms.ToolStripSeparator());

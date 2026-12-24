@@ -47,6 +47,30 @@ public sealed class Settings
     public double PlayLimit { get; set; }                               // 連續玩幾分鐘提醒，0＝不提醒
     public string Hotkey { get; set; } = "";                            // 空白＝自動挑
 
+    public string HotkeySnip { get; set; } = "";
+    public string HotkeySearch { get; set; } = "";
+    public string HotkeyRecord { get; set; } = "";
+    // 網路、搜尋、剪貼簿
+    public bool PopNetwork { get; set; } = true;
+    public string SearchEngine { get; set; } = "https://www.google.com/search?q=";
+    public Dictionary<string, int> SearchUses { get; set; } = new();    // 常開的程式排前面
+    public List<string> Pins { get; set; } = [];                        // 釘選的文字，會存檔
+    public bool PopClip { get; set; } = true;
+    // 專注
+    public bool FocusMode { get; set; } = true;
+    public bool FocusGames { get; set; } = true;
+    public List<string> FocusSites { get; set; } = ["YouTube", "Netflix", "Twitch", "動畫瘋", "哔哩哔哩", "Disney+", "Facebook", "Instagram", "TikTok"];
+    public List<string> FocusApps { get; set; } = [];
+    // 錄影
+    public bool RecordGif { get; set; }
+    public bool RecordRegion { get; set; }
+    public bool RecordSound { get; set; } = true;
+    public bool RecordMic { get; set; }
+    public double RecordFps { get; set; } = 30;
+    public bool RecordHideIsland { get; set; } = true;
+    public string RecordFolder { get; set; } = "";                      // 空白＝影片\動態島錄影
+    public bool Welcomed { get; set; }
+
     public FullscreenMode InGame { get; set; } = FullscreenMode.Mini;   // 遊戲全螢幕
     public FullscreenMode InVideo { get; set; } = FullscreenMode.Hide;  // 影片等其他全螢幕
     public double OffsetX { get; set; }                                 // 離螢幕正中央多遠
@@ -90,7 +114,7 @@ public sealed class Settings
     {
         var dir = PickDir(Path.GetDirectoryName(Environment.ProcessPath)!);
         FilePath = Path.Combine(dir, "settings.json");
-        try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new(); }
+        try { if (File.Exists(FilePath)) { var raw = File.ReadAllText(FilePath); var s = JsonSerializer.Deserialize<Settings>(raw, Json) ?? new(); if (!raw.Contains("\"Welcomed\"")) s.Welcomed = true; return s; } } // 舊版就在用的人不用再看教學
         catch (Exception e)
         {
             // 檔案改壞了：留一份備份再用預設值，不要直接蓋掉使用者寫的東西
@@ -110,7 +134,7 @@ public sealed class Settings
     {
         var fresh = new Settings();
         foreach (var p in typeof(Settings).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-            if (p.Name is not (nameof(Todos) or nameof(Shortcuts) or nameof(Reminders) or nameof(Shelf) or nameof(OnlineKey) or nameof(OnlineUrl) or nameof(OnlineModel))) p.SetValue(this, p.GetValue(fresh));
+            if (p.Name is not (nameof(Todos) or nameof(Shortcuts) or nameof(Reminders) or nameof(Shelf) or nameof(Pins) or nameof(Welcomed) or nameof(RecordFolder) or nameof(OnlineKey) or nameof(OnlineUrl) or nameof(OnlineModel))) p.SetValue(this, p.GetValue(fresh));
     }
 
     public void Save()

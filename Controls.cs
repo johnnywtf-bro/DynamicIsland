@@ -88,11 +88,11 @@ public sealed class PingBars : FrameworkElement
 /// 最近七天的長條，最右邊是今天。
 public sealed class WeekBars : FrameworkElement
 {
-    double[] v = []; Brush color = Paint.Orange;
+    public double Floor { get; set; } = 30; double[] v = []; Brush color = Paint.Orange;
     public void Set(double[] minutes, Brush b) { if (v.SequenceEqual(minutes) && b == color) return; (v, color) = (minutes, b); InvalidateVisual(); }
     protected override void OnRender(DrawingContext dc)
     {
-        if (v.Length == 0) return; double step = ActualWidth / v.Length, h = ActualHeight - 16, max = Math.Max(30, v.Max());
+        if (v.Length == 0) return; double step = ActualWidth / v.Length, h = ActualHeight - 16, max = Math.Max(Floor, v.Max());
         for (int i = 0; i < v.Length; i++)
         {
             double x = i * step + step / 2, y = v[i] <= 0 ? 3 : Math.Max(4, h * v[i] / max); bool today = i == v.Length - 1;

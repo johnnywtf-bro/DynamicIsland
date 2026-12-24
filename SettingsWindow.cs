@@ -27,10 +27,10 @@ public sealed class SettingsWindow : Window
         sections = new()
         {
             ["外觀"] = ("\uE790", Look), ["膠囊"] = ("\uE7C4", Pill), ["頁面"] = ("\uE8A9", Pages), ["提醒"] = ("\uEA8F", Alerts), ["遊戲"] = ("\uE7FC", Games),
-            ["計時與天氣"] = ("\uE916", Daily), ["捷徑"] = ("\uE71B", Shortcuts), ["AI"] = ("\uE8BD", AiPage), ["其他"] = ("\uE712", Other)
+            ["計時與天氣"] = ("\uE916", Daily), ["專注"] = ("\uE7B3", FocusPage), ["快捷鍵"] = ("\uE765", HotkeyPage), ["錄影與搜尋"] = ("\uE7C8", RecordPage), ["捷徑"] = ("\uE71B", Shortcuts), ["AI"] = ("\uE8BD", AiPage), ["其他"] = ("\uE712", Other)
         };
         var g = new Grid(); g.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new());
-        scroll = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }; Grid.SetColumn(scroll, 1); g.Children.Add(nav); g.Children.Add(scroll); Content = g;
+        scroll = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }; Grid.SetColumn(scroll, 1); g.Children.Add(new ScrollViewer { Content = nav, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Focusable = false }); g.Children.Add(scroll); Content = g;
         save.Tick += (_, _) => { save.Stop(); cfg.Save(); };
         SourceInitialized += (_, _) => { var h = new WindowInteropHelper(this).Handle; DwmSetWindowAttribute(h, 20, 1, 4); DwmSetWindowAttribute(h, 35, 0x161313, 4); }; // 深色標題列
         island.SettingsChanged += Redraw; Closed += (_, _) => { island.SettingsChanged -= Redraw; save.Stop(); };
@@ -107,6 +107,8 @@ public sealed class SettingsWindow : Window
         Toggle("下載完成", "", () => cfg.PopDownload, v => cfg.PopDownload = v);
         Toggle("遊戲開始和結束", "", () => cfg.PopGame, v => cfg.PopGame = v);
         Toggle("充電和低電量", "", () => cfg.PopBattery, v => cfg.PopBattery = v);
+        Toggle("網路斷線和恢復", "", () => cfg.PopNetwork, v => cfg.PopNetwork = v);
+        Toggle("複製後跳出按鈕", "網址可以打開、外文可以翻譯、色碼可以看顏色", () => cfg.PopClip, v => cfg.PopClip = v);
         Toggle("藍牙連線、斷線和低電量", "", () => cfg.PopBluetooth, v => cfg.PopBluetooth = v);
         Slide("停留多久", 1, 12, 1, " 秒", () => cfg.PopSeconds, v => cfg.PopSeconds = v);
         Head("警告");
@@ -160,25 +162,52 @@ public sealed class SettingsWindow : Window
         void Add(string n, string t) { cfg.Shortcuts.Add(new() { Name = n, Target = t }); Changed(); Go(now); }
     }
 
+    void HotkeyPage()
+    {
+        Head("快捷鍵", "在哪個程式裡都能按。按一下右邊的按鈕，再按你想要的組合鍵"); var tip = new TextBlock { FontSize = 12, Foreground = Paint.Orange, TextWrapping = TextWrapping.Wrap, Margin = new(2, 6, 0, 0) };
+        foreach (var (id, name, hint, _) in IslandWindow.Keys)
+        {
+            string Now() => island.HotkeyOf.GetValueOrDefault(id, "沒有可用的"); var key = Button(Text(Now()), () => { }, true); bool wait = false;
+            key.Click += (_, _) => { wait = true; island.PauseHotkey(); key.Content = Text("請按組合鍵…"); key.Focus(); };
+            key.LostKeyboardFocus += (_, _) => { if (wait) { wait = false; island.BindHotkey(); key.Content = Text(Now()); } };
+            key.PreviewKeyDown += (_, e) =>
+            {
+                if (!wait) return; e.Handled = true; var k = e.Key == Key.System ? e.SystemKey : e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
+                if (k is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
+                var m = Keyboard.Modifiers; string old = island.WantKey(id), s = (m.HasFlag(ModifierKeys.Control) ? "Ctrl+" : "") + (m.HasFlag(ModifierKeys.Alt) ? "Alt+" : "") + (m.HasFlag(ModifierKeys.Shift) ? "Shift+" : "") + (m.HasFlag(ModifierKeys.Windows) ? "Win+" : "") + k; wait = false;
+                if (k == Key.Escape) { island.BindHotkey(); tip.Text = ""; }
+                else if (IslandWindow.ParseHotkey(s) == null) { island.BindHotkey(); tip.Text = "要搭配 Ctrl、Alt 或 Win 才行"; }
+                else { island.SetKey(id, s); if (island.BindHotkey(id)) { tip.Text = ""; Apply(); Go(now); return; } island.SetKey(id, old); island.BindHotkey(); tip.Text = $"{s} 已經被用走了，換一個試試"; }
+                key.Content = Text(Now());
+            };
+            Row(name, hint, key);
+        }
+        page.Children.Add(tip); page.Children.Add(AtLeft(Button(Text("全部改回自動"), () => { foreach (var k in IslandWindow.Keys) island.SetKey(k.Id, ""); island.BindHotkey(); Apply(); Go(now); }, true)));
+    }
+
+    void FocusPage()
+    {
+        Head("專注模式", "番茄鐘進行時，一般通知先收著，結束後再告訴你。提醒、低電量這類重要的照樣會跳");
+        Toggle("番茄鐘開始就進入專注", "", () => cfg.FocusMode, v => cfg.FocusMode = v); Toggle("玩遊戲時提醒我", "", () => cfg.FocusGames, v => cfg.FocusGames = v);
+        Row("Windows 自己的彈出通知", "動態島擋不了，要開 Windows 的勿擾", Button(Text("打開設定"), () => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:notifications") { UseShellExecute = true }); } catch (Exception e) { Log.Write("開 Windows 設定", e); } }, true));
+        Head("看這些網站時提醒我", "只看瀏覽器的視窗標題，不會記錄"); var extra = cfg.FocusSites.Where(x => Services.FocusGuard.Sites.All(s => s.Key != x)).Select(x => (x, x));
+        Chips([.. Services.FocusGuard.Sites, .. extra], k => cfg.FocusSites.Contains(k), k => { if (!cfg.FocusSites.Remove(k)) cfg.FocusSites.Add(k); }, null);
+        Input("加別的網站", "打標題裡會出現的字，按 Enter", () => "", v => { if (v != "" && !cfg.FocusSites.Contains(v)) cfg.FocusSites.Add(v); Apply(); Go(now); });
+        Head("開這些程式時提醒我"); foreach (var x in cfg.FocusApps.ToArray()) Row(x, "", Button(Text("移除"), () => { cfg.FocusApps.Remove(x); Apply(); Go(now); }, true));
+        page.Children.Add(AtLeft(Button(Text("選擇程式…"), () => { if (Pick("執行檔|*.exe") is { } f) { var n = Path.GetFileNameWithoutExtension(f); if (!cfg.FocusApps.Contains(n)) cfg.FocusApps.Add(n); Apply(); Go(now); } }, true)));
+    }
+
+    void RecordPage()
+    {
+        Head("螢幕錄影", "範圍、格式和聲音在「控制 › 錄影」頁選");
+        Toggle("不要錄到動態島", "錄影和截圖都看不到它", () => cfg.RecordHideIsland, v => cfg.RecordHideIsland = v);
+        string at = cfg.RecordFolder == "" ? Services.Recorder.DefaultFolder : cfg.RecordFolder; Row("存在哪裡", at, Button(Text("換資料夾…"), () => { var d = new Microsoft.Win32.OpenFolderDialog(); if (d.ShowDialog(this) == true) { cfg.RecordFolder = d.FolderName; Apply(); Go(now); } }, true));
+        Head("快速搜尋", "找檔案和計算都在自己的電腦上。只有按「用瀏覽器搜尋」才會把字送出去");
+        Chips([("https://www.google.com/search?q=", "Google"), ("https://www.bing.com/search?q=", "Bing"), ("https://duckduckgo.com/?q=", "DuckDuckGo")], k => cfg.SearchEngine == k, k => cfg.SearchEngine = k, null);
+    }
+
     void AiPage()
     {
-        Head("快捷鍵", "不管在哪個程式，按下去就能直接問 AI");
-        var key = Button(Text(island.ActiveHotkey == "" ? "未設定" : island.ActiveHotkey), () => { }, true); var tip = Note(""); page.Children.Remove(tip);
-        key.Focusable = true; bool wait = false;
-        key.Click += (_, _) => { wait = true; island.PauseHotkey(); key.Content = Text("請按組合鍵…"); key.Focus(); };
-        key.LostKeyboardFocus += (_, _) => { if (wait) { wait = false; island.BindHotkey(); key.Content = Text(island.ActiveHotkey); } };
-        key.PreviewKeyDown += (_, e) =>
-        {
-            if (!wait) return; e.Handled = true; var k = e.Key == Key.System ? e.SystemKey : e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
-            if (k is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
-            var m = Keyboard.Modifiers; string old = cfg.Hotkey, s = (m.HasFlag(ModifierKeys.Control) ? "Ctrl+" : "") + (m.HasFlag(ModifierKeys.Alt) ? "Alt+" : "") + (m.HasFlag(ModifierKeys.Shift) ? "Shift+" : "") + (m.HasFlag(ModifierKeys.Windows) ? "Win+" : "") + k;
-            wait = false;
-            if (k == Key.Escape) { island.BindHotkey(); tip.Text = ""; }
-            else if (IslandWindow.ParseHotkey(s) == null) { island.BindHotkey(); tip.Text = "要搭配 Ctrl、Alt 或 Win 才行"; }
-            else { cfg.Hotkey = s; if (island.BindHotkey()) { tip.Text = "設定好了"; Apply(); } else { cfg.Hotkey = old; island.BindHotkey(); tip.Text = $"{s} 已經被別的程式用走，換一個試試"; } }
-            key.Content = Text(island.ActiveHotkey == "" ? "未設定" : island.ActiveHotkey);
-        };
-        Row("問 AI", "按一下按鈕，再按你想要的組合鍵", key); page.Children.Add(tip);
         Head("回答"); Toggle("把回答唸出來", "", () => cfg.SpeakAnswers, v => { cfg.SpeakAnswers = v; island.VoiceIcon(); });
         Head("用哪種 AI", cfg.OnlineAi ? "問題會送到你填的服務，可能要付費。電腦狀態和待辦不會送出去" : "在你的電腦上跑，免費、不上網");
         One([(false, "本機 Ollama"), (true, "線上服務")], () => cfg.OnlineAi, v => { cfg.OnlineAi = v; Dispatcher.BeginInvoke(() => Go(now)); });
@@ -207,10 +236,10 @@ public sealed class SettingsWindow : Window
     void Other()
     {
         Head("程式"); Toggle("開機自動啟動", "", Tray.AutoStart, Tray.SetAutoStart);
-        Toggle("記錄剪貼簿", "只放在記憶體，關掉程式就清空", () => cfg.WatchClipboard, v => cfg.WatchClipboard = v);
+        Toggle("記錄剪貼簿", "只放在記憶體，關掉程式就清空；釘選的會存檔", () => cfg.WatchClipboard, v => cfg.WatchClipboard = v);
         Toggle("檔案拖出去後從暫存區移除", "只是從清單拿掉，原本的檔案不會動", () => cfg.ShelfAutoRemove, v => cfg.ShelfAutoRemove = v);
         Head("網路"); Input("Ping 哪裡", "1.1.1.1", () => cfg.PingHost, v => { cfg.PingHost = v == "" ? "1.1.1.1" : v; Apply(); });
-        Head("重新開始"); Row("恢復預設值", "待辦、提醒、捷徑和暫存區會留著", Button(Text("恢復"), () => { if (MessageBox.Show(this, "要把所有設定恢復成預設值嗎？\n待辦、提醒、捷徑和暫存區會留著。", "動態島", MessageBoxButton.OKCancel) == MessageBoxResult.OK) { cfg.Reset(); island.BindHotkey(); island.VoiceIcon(); Apply(); Go(now); } }, true));
+        Head("重新開始"); Row("新手教學", "", Button(Text("再看一次"), island.StartGuide, true)); Row("恢復預設值", "待辦、提醒、捷徑、暫存區和釘選會留著", Button(Text("恢復"), () => { if (MessageBox.Show(this, "要把所有設定恢復成預設值嗎？\n待辦、提醒、捷徑、暫存區和釘選會留著。", "動態島", MessageBoxButton.OKCancel) == MessageBoxResult.OK) { cfg.Reset(); island.BindHotkey(); island.VoiceIcon(); Apply(); Go(now); } }, true));
     }
 
     // ───────── 零件 ─────────
@@ -307,7 +336,7 @@ public sealed class SettingsWindow : Window
         bar!.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(this)!, 0, Key.Left) { RoutedEvent = KeyDownEvent }); Check("拉桿", cfg.Opacity == 95);
         Go("膠囊"); Press("天氣"); Check("拿掉天氣", !cfg.IdleItems.Contains("Weather")); Press("天氣"); Check("天氣排到最後", cfg.IdleItems[^1] == "Weather");
         Go("遊戲"); Press("照常顯示"); Check("全螢幕模式", cfg.InGame == FullscreenMode.Keep);
-        cfg.TabOrder = [Tab.Ai]; cfg.HiddenTabs = [Tab.Music, Tab.System]; Apply(); island.Open(null); Check("頁面順序", island.AllGroups()[0].Name == "AI" && island.ShownTabs == 7);
+        cfg.TabOrder = [Tab.Ai]; cfg.HiddenTabs = [Tab.Music, Tab.System]; Apply(); island.Open(null); Check("頁面順序", island.AllGroups()[0].Name == "AI" && island.ShownTabs == 8);
         cfg.Scale = 130; Apply(); await Task.Delay(600); Check("放大", Math.Abs(island.Width - 754) < 1); cfg.Scale = 100; Apply();
         return string.Join("\n", o);
     }
@@ -322,7 +351,7 @@ public sealed class SettingsWindow : Window
             var rt = new RenderTargetBitmap((int)(c.ActualWidth * 1.5), (int)(c.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32); rt.Render(v);
             var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rt)); using var f = File.Create(Path.Combine(dir, $"set-{i++}.png")); enc.Save(f);
         }
-        string r; try { r = await Poke() + "\n" + await island.Poke(); } catch (Exception e) { r = "失敗 " + e; }
+        string r; try { r = await Poke() + "\n" + await island.Poke() + "\n" + await island.PokePlus(); } catch (Exception e) { r = "失敗 " + e; }
         File.WriteAllText(Path.Combine(dir, "poke.txt"), r + "\n");
     }
 }

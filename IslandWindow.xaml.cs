@@ -11,9 +11,9 @@ using DynamicIsland.Services;
 
 namespace DynamicIsland;
 
-public enum Tab { System, Control, Music, Notice, Download, Game, Timer, Today, Clip, Ai, Remind, Shelf, Procs }
+public enum Tab { System, Control, Music, Notice, Download, Game, Timer, Today, Clip, Ai, Remind, Shelf, Procs, Mixer, Net, Record, Search }
 enum Look { Compact, Banner, Full, Mini, Hidden }
-sealed record Pop(string Icon, string Title, string Text, Brush Color, double Seconds, bool Alert, Tab Tab);
+sealed record Pop(string Icon, string Title, string Text, Brush Color, double Seconds, bool Alert, Tab Tab, string Act = "", Action? Do = null);
 
 public partial class IslandWindow : Window
 {
@@ -24,15 +24,15 @@ public partial class IslandWindow : Window
 
     internal readonly (Tab Id, string Icon, string Name, Brush Color, double Height)[] tabs =
     [
-        (Tab.System, "\uE9D9", "狀態", Paint.Cyan, 246), (Tab.Procs, "\uE950", "程式排行", Paint.Purple, 352), (Tab.Control, "\uE9E9", "控制", Paint.Green, 300), (Tab.Music, "\uE8D6", "音樂", Paint.Pink, 190), (Tab.Notice, "\uEA8F", "通知", Paint.Yellow, 300),
-        (Tab.Download, "\uE896", "下載", Paint.Green, 250), (Tab.Game, "\uE7FC", "遊戲", Paint.Orange, 268), (Tab.Timer, "\uE916", "計時器", Paint.Red, 224), (Tab.Today, "\uE787", "待辦與提醒", Paint.Yellow, 400), (Tab.Shelf, "\uE7B8", "暫存區", Paint.Green, 330), (Tab.Clip, "\uE77F", "剪貼簿", Paint.Cyan, 320), (Tab.Ai, "\uE8BD", "AI", Paint.Purple, 340)
+        (Tab.System, "\uE9D9", "狀態", Paint.Cyan, 246), (Tab.Procs, "\uE950", "程式排行", Paint.Purple, 352), (Tab.Net, "\uE774", "網路紀錄", Paint.Cyan, 380), (Tab.Control, "\uE9E9", "快速控制", Paint.Green, 300), (Tab.Mixer, "\uE767", "音量", Paint.Green, 380), (Tab.Record, "\uE7C8", "錄影", Paint.Red, 330), (Tab.Music, "\uE8D6", "音樂", Paint.Pink, 190), (Tab.Notice, "\uEA8F", "通知", Paint.Yellow, 300),
+        (Tab.Download, "\uE896", "下載", Paint.Green, 250), (Tab.Game, "\uE7FC", "遊戲", Paint.Orange, 268), (Tab.Timer, "\uE916", "計時器", Paint.Red, 224), (Tab.Today, "\uE787", "待辦與提醒", Paint.Yellow, 400), (Tab.Shelf, "\uE7B8", "暫存區", Paint.Green, 330), (Tab.Clip, "\uE77F", "剪貼簿", Paint.Cyan, 360), (Tab.Search, "\uE721", "搜尋", Paint.Cyan, 420), (Tab.Ai, "\uE8BD", "AI", Paint.Purple, 340)
     ];
     /// 上方圖示一組一個；同一組有好幾頁時，下面再出現小分頁。
     internal sealed record Group(string Name, string Icon, Brush Color, Tab[] Pages);
     internal static readonly Group[] Groups =
     [
-        new("系統", "\uE9D9", Paint.Cyan, [Tab.System, Tab.Procs]), new("控制", "\uE9E9", Paint.Green, [Tab.Control]), new("音樂", "\uE8D6", Paint.Pink, [Tab.Music]), new("通知", "\uEA8F", Paint.Yellow, [Tab.Notice]),
-        new("檔案", "\uE8B7", Paint.Green, [Tab.Shelf, Tab.Download, Tab.Clip]), new("今天", "\uE787", Paint.Yellow, [Tab.Today, Tab.Timer]), new("遊戲", "\uE7FC", Paint.Orange, [Tab.Game]), new("AI", "\uE8BD", Paint.Purple, [Tab.Ai])
+        new("系統", "\uE9D9", Paint.Cyan, [Tab.System, Tab.Procs, Tab.Net]), new("控制", "\uE9E9", Paint.Green, [Tab.Control, Tab.Mixer, Tab.Record]), new("音樂", "\uE8D6", Paint.Pink, [Tab.Music]), new("通知", "\uEA8F", Paint.Yellow, [Tab.Notice]),
+        new("檔案", "\uE8B7", Paint.Green, [Tab.Shelf, Tab.Download, Tab.Clip]), new("今天", "\uE787", Paint.Yellow, [Tab.Today, Tab.Timer]), new("遊戲", "\uE7FC", Paint.Orange, [Tab.Game]), new("搜尋", "\uE721", Paint.Cyan, [Tab.Search]), new("AI", "\uE8BD", Paint.Purple, [Tab.Ai])
     ];
     static Group GroupOf(Tab t) => Groups.First(g => g.Pages.Contains(t));
     readonly Dictionary<Group, Button> tabButtons = new(); readonly Dictionary<Group, Tab> lastIn = new(); readonly Dictionary<Tab, FrameworkElement> pages;
@@ -48,9 +48,9 @@ public partial class IslandWindow : Window
     public IslandWindow(Settings settings, CancellationToken ct)
     {
         cfg = settings; stop = ct;
-        sys = new(cfg); games = new(cfg); clips = new(cfg, Dispatcher); ai = new(cfg); guard = new(cfg, games); weather = new(cfg);
+        sys = new(cfg, net); search = new(cfg); games = new(cfg); clips = new(cfg, Dispatcher); ai = new(cfg); guard = new(cfg, games); weather = new(cfg);
         InitializeComponent();
-        pages = new() { [Tab.System] = PSystem, [Tab.Control] = PControl, [Tab.Timer] = PTimer, [Tab.Today] = PToday, [Tab.Shelf] = PShelf, [Tab.Procs] = PProcs, [Tab.Music] = PMusic, [Tab.Notice] = PNotice, [Tab.Download] = PDown, [Tab.Game] = PGame, [Tab.Clip] = PClip, [Tab.Ai] = PAi };
+        pages = new() { [Tab.System] = PSystem, [Tab.Control] = PControl, [Tab.Timer] = PTimer, [Tab.Today] = PToday, [Tab.Shelf] = PShelf, [Tab.Procs] = PProcs, [Tab.Music] = PMusic, [Tab.Notice] = PNotice, [Tab.Download] = PDown, [Tab.Game] = PGame, [Tab.Clip] = PClip, [Tab.Ai] = PAi, [Tab.Mixer] = PMixer, [Tab.Net] = PNet, [Tab.Record] = PRecord, [Tab.Search] = PSearch };
         foreach (var g in Groups)
         {
             var b = new Button { Style = (Style)FindResource("IconBtn"), Content = g.Icon, ToolTip = g.Name, Width = 44, Margin = new(1, 0, 1, 0) };
@@ -61,7 +61,7 @@ public partial class IslandWindow : Window
 
         Island.SizeChanged += (_, _) => Shape();
         Island.MouseEnter += (_, _) => Hover(true); Island.MouseLeave += (_, _) => Hover(false);
-        hover.Tick += (_, _) => { hover.Stop(); if (Island.IsMouseOver) { if (cfg.OpenOnHover && (look is Look.Compact or Look.Banner)) Open(pop?.Tab); } else TryClose(); };
+        hover.Tick += (_, _) => { hover.Stop(); bool ask = look == Look.Banner && pop?.Do != null; if (Island.IsMouseOver) { if (ask) popTimer.Stop(); /* 有按鈕的橫幅要讓人按得到，不能一碰就展開 */ else if (cfg.OpenOnHover && (look is Look.Compact or Look.Banner)) Open(pop?.Tab); } else { if (ask && !popTimer.IsEnabled) { popTimer.Interval = TimeSpan.FromSeconds(2); popTimer.Start(); } TryClose(); } };
         Full.MouseLeftButtonDown += DragStart; Full.MouseMove += DragMoveX; Full.MouseLeftButtonUp += (_, _) => { if (Full.IsMouseCaptured) { Full.ReleaseMouseCapture(); cfg.Save(); } };
         Island.MouseLeftButtonUp += (_, _) => { if (look is Look.Compact or Look.Banner) Open(pop?.Tab); };
         Gear.Click += (_, _) => OpenSettings();
@@ -109,7 +109,7 @@ public partial class IslandWindow : Window
         SetEx(Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE, true); // 不出現在 Alt+Tab、點它不會搶走遊戲焦點
         HwndSource.FromHwnd(hwnd)!.AddHook(Hook);
         Place(); Shape();
-        if (demo) return;
+        if (demo) { foreach (var k in Keys) HotkeyOf[k.Id] = k.Auto[0]; return; }
         Native.AddClipboardFormatListener(hwnd);
         BindHotkey();
     }
@@ -119,6 +119,7 @@ public partial class IslandWindow : Window
         Theme(); sys.Start(stop); tick.Start(); Settle(); LoadRecent();
         if (demo) return;
         weather.Start(stop); blue.Start(stop); downloads.Start(stop); games.Start(stop); guard.Start(stop);
+        if (!cfg.Welcomed) _ = Task.Delay(1200).ContinueWith(_ => Dispatcher.BeginInvoke(StartGuide));
         await media.Start(); await notices.Start(stop);
     }
 
@@ -129,6 +130,8 @@ public partial class IslandWindow : Window
             case Native.WM_MOUSEACTIVATE when !typing: handled = true; return 3; // MA_NOACTIVATE
             case Native.WM_CLIPBOARDUPDATE: clips.OnUpdate(); break;
             case Native.WM_HOTKEY when w == 2: StartSnip(); break;
+            case Native.WM_HOTKEY when w == 3: OpenSearch(); break;
+            case Native.WM_HOTKEY when w == 4: ToggleRecord(); break;
             case Native.WM_HOTKEY: if (look == Look.Full && tab == Tab.Ai) { StopTyping(); keepUntil = default; Settle(); } else { Open(Tab.Ai); StartTyping(AInput); } break;
             case Native.WM_SETTINGCHANGE: // 工作列搬到上面時要讓開
             case Native.WM_DISPLAYCHANGE: Dispatcher.BeginInvoke(Place, DispatcherPriority.Background); break;
@@ -169,8 +172,8 @@ public partial class IslandWindow : Window
     }
     public void CleanUp()
     {
-        tick.Stop(); bars.Stop(); fps.Stop(); ai.Dispose(); settings?.Close(); stats.Save(); cfg.Save();
-        Native.RemoveClipboardFormatListener(hwnd); Native.UnregisterHotKey(hwnd, 1); Native.UnregisterHotKey(hwnd, 2);
+        rec.Finish(); net.Save(); tick.Stop(); bars.Stop(); fps.Stop(); ai.Dispose(); settings?.Close(); stats.Save(); cfg.Save();
+        Native.RemoveClipboardFormatListener(hwnd); PauseHotkey();
     }
 
     // ───────── 形狀切換 ─────────
@@ -187,8 +190,9 @@ public partial class IslandWindow : Window
         look = next; RefreshCompact();
         var (w, h) = next switch
         {
-            Look.Full => (500.0, PageHeight()), Look.Banner => (366, 58), Look.Mini => (compactWidth, 26), Look.Hidden => (60, 10), _ => (compactWidth, 36)
+            Look.Full => (500.0, PageHeight()), Look.Banner => (pop?.Do != null ? 440 : 366, 58), Look.Mini => (compactWidth, 26), Look.Hidden => (60, 10), _ => (compactWidth, 36)
         };
+        Banner.Width = pop?.Do != null ? 404 : 330; Show(BAct, pop?.Do != null); BAct.Content = pop?.Act;
         if (next == Look.Full) Full.Height = fullHeight = h - 2;
         bool grow = h > Island.ActualHeight;
         var ease = grow ? (IEasingFunction)new BackEase { Amplitude = cfg.Bouncy ? .28 : 0, EasingMode = EasingMode.EaseOut } : new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -205,9 +209,10 @@ public partial class IslandWindow : Window
     /// 清單頁依內容長短決定高度，內容少就不要留一大片空白。
     double PageHeight()
     {
+        if (guide >= 0) { PGuide.Measure(new Size(498, double.PositiveInfinity)); return PGuide.DesiredSize.Height + 2; }
         double sub = SubTabs.Visibility == Visibility.Visible ? 36 : 0, max = tabs.First(t => t.Id == tab).Height, min = 170;
-        if (tab is Tab.Control or Tab.Game or Tab.Timer) { var p = pages[tab]; p.Measure(new Size(462, double.PositiveInfinity)); return p.DesiredSize.Height + 72 + sub; }
-        (Panel? list, double extra) = tab switch { Tab.Shelf => (LShelf, 98), Tab.Notice => (LNotice, 70), Tab.Download => (LDown, 70), Tab.Clip => (LClip, 102), Tab.Today => (LTodo, 218), _ => ((Panel?)null, 0.0) };
+        if (tab is Tab.Control or Tab.Game or Tab.Timer or Tab.Mixer or Tab.Record) { var p = pages[tab]; p.Measure(new Size(462, double.PositiveInfinity)); return p.DesiredSize.Height + 72 + sub; }
+        (Panel? list, double extra) = tab switch { Tab.Shelf => (LShelf, 98), Tab.Notice => (LNotice, 70), Tab.Download => (LDown, 70), Tab.Clip => (LClip, 114), Tab.Search => (LFind, 114), Tab.Net => (LNet, NTools.Visibility == Visibility.Visible ? 180 : 150), Tab.Today => (LTodo, 218), _ => ((Panel?)null, 0.0) };
         if (list == null) return max + sub;
         if (tab == Tab.Today) min = 260;
         list.Measure(new Size(458, double.PositiveInfinity));
@@ -229,6 +234,7 @@ public partial class IslandWindow : Window
     public void Open(Tab? t)
     {
         if (!enabled) { enabled = true; }
+        if (guide >= 0) { if (t != null && pop == null) EndGuide(); else if (guide == 1 && guideLeft) GuideTo(2); }
         popTimer.Stop(); pop = null; keepUntil = Island.IsMouseOver ? default : DateTime.Now.AddSeconds(6); // 用快捷鍵開的，滑鼠不在上面也先留著
         if (t is { } id) tab = id == Tab.Remind ? Tab.Today : id;
         Select(tab); Show(Look.Full); Refresh();
@@ -236,8 +242,8 @@ public partial class IslandWindow : Window
 
     void TryClose()
     {
-        if (look != Look.Full || Island.IsMouseOver || Full.IsMouseCaptured || VBar.IsMouseCaptured || LBar.IsMouseCaptured || typing || asking != null || dragOut || DateTime.Now < dragOver || DateTime.Now < keepUntil) return;
-        Settle(); NextPop();
+        if (look != Look.Full || Island.IsMouseOver || Full.IsMouseCaptured || Mouse.Captured is SlideBar || guide >= 0 && guide != 1 || typing || asking != null || dragOut || DateTime.Now < dragOver || DateTime.Now < keepUntil) return;
+        guideLeft = true; Settle(); NextPop();
     }
 
     void Select(Tab t)
@@ -248,7 +254,7 @@ public partial class IslandWindow : Window
         foreach (var (g, b) in tabButtons) { bool on = g == mine; b.Foreground = on ? Tint(g.Color) : Paint.Dim; b.Background = on ? (Brush)FindResource("Card") : Brushes.Transparent; }
         SubTabs.Children.Clear(); var inside = mine.Pages.Where(p => p == t || !cfg.HiddenTabs.Contains(p)).ToList(); SubTabs.Visibility = inside.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         if (inside.Count > 1) foreach (var p in inside) SubTabs.Children.Add(Chip(tabs.First(x => x.Id == p).Name, () => Select(p), p == t));
-        if (typing) StopTyping();
+        if (typing) StopTyping(); sys.WatchRouter = t == Tab.Net; if (t == Tab.Mixer) ReadMixer(); if (t == Tab.Net) FillNet(); if (t == Tab.Record) FillRecord(); if (t == Tab.Search) { _ = search.Warm(); Find(); }
         if (t == Tab.Notice) FillNotices(); if (t == Tab.Clip) FillClips(); if (t == Tab.Download) FillDownloads(); if (t == Tab.Today) { FillTodos(); DrawComposer(); } if (t == Tab.Shelf) FillShelf(); if (t == Tab.Procs) StartProcs(); if (t == Tab.Control) ReadControls(); if (t is Tab.Timer or Tab.Game) RefreshPage();
         if (look == Look.Full) { Show(Look.Full); Refresh(); }
     }
@@ -257,7 +263,8 @@ public partial class IslandWindow : Window
     {
         // 警告和提醒不能漏掉：正在打字、上一個還沒消失、或動態島被關掉時先排隊
         if (p.Alert) { if (urgent.Count < 10) urgent.Enqueue(p); if (enabled && !typing && !dragOut && pop?.Alert != true) { pops.Clear(); popTimer.Stop(); ShowPop(urgent.Dequeue()); } return; }
-        if (!enabled || look is Look.Full or Look.Hidden) return;
+        if (Focusing) { if (p.Tab == Tab.Notice) held++; return; } // 專注時一般的先收著
+        if (!enabled || guide >= 0 || look is Look.Full or Look.Hidden) return;
         if (pops.Count < 4) pops.Enqueue(p); NextPop();
     }
     void NextPop()
@@ -267,7 +274,7 @@ public partial class IslandWindow : Window
     }
     void ShowPop(Pop p)
     {
-        pop = p; BIcon.Text = p.Icon; BBadge.Background = p.Alert ? p.Color : Tint(p.Color); BTitle.Text = OneLine(p.Title); BText.Text = OneLine(p.Text);
+        pop = p; BIcon.Text = p.Icon; BBadge.Background = p.Alert || p.Do != null ? p.Color : Tint(p.Color); BTitle.Text = OneLine(p.Title); BText.Text = OneLine(p.Text);
         Island.BorderBrush = p.Alert ? p.Color : Edge;
         Show(Look.Banner); popTimer.Interval = TimeSpan.FromSeconds(p.Seconds); popTimer.Start();
     }
@@ -280,8 +287,8 @@ public partial class IslandWindow : Window
         if (look == Look.Full) TryClose();
         if (sys.GpuTemp >= cfg.GpuWarnTemp && !hot) { hot = true; Push(new("\uE7BA", $"顯示卡 {sys.GpuTemp:0}°C，太燙了", "降低畫質或墊高筆電讓它喘口氣", Paint.Red, 6, true, Tab.System)); }
         else if (sys.GpuTemp >= 0 && sys.GpuTemp < cfg.GpuWarnTemp - 6) hot = false;
-        if (timer.Finished()) { if (cfg.TimerSound) System.Media.SystemSounds.Exclamation.Play(); Push(new("\uE916", "時間到！", timer.Label + " 結束了", Paint.Green, 8, true, Tab.Timer)); }
-        Remind(); Playing(); Count(); Power(); Refresh();
+        if (timer.Finished()) TimerDone();
+        net.Host = cfg.PingHost; Nag(); Remind(); Playing(); Count(); Power(); Refresh();
     }
 
     void Refresh() { if (look is Look.Compact or Look.Mini) { var w = compactWidth; RefreshCompact(); if (w != compactWidth) Show(look); } else if (look == Look.Full) RefreshPage(); }
@@ -294,7 +301,8 @@ public partial class IslandWindow : Window
         string icon, text, right; Brush color; bool music = false; double width;
         var g = games.Current; var d = downloads.Items.FirstOrDefault();
         string temp = sys.GpuTemp >= 0 ? $"{sys.GpuTemp:0}°" : "", rate = g != null && fps.Get(GamePid(g)) is > 0 and var f ? $"{f} FPS" : "";
-        if (look == Look.Mini && timer.Active) (icon, text, right, color, width) = ("\uE916", Clock(timer.Remaining), Join(rate, temp), Paint.Red, 190);
+        if (rec.Running || rec.Saving) (icon, text, right, color, width) = ("\uE7C8", rec.Saving ? "存檔中…" : rec.Preparing ? "準備中…" : "錄影中", rec.Saving || rec.Preparing ? "" : Clock(rec.Elapsed), Paint.Red, 180);
+        else if (look == Look.Mini && timer.Active) (icon, text, right, color, width) = ("\uE916", Clock(timer.Remaining), Join(rate, temp), Paint.Red, 190);
         else if (look == Look.Mini)
             (icon, text, right, color, width) = ("\uE7FC", g != null ? Clock(DateTime.Now - g.Since) : DateTime.Now.ToString("HH:mm"), Join(rate, temp, sys.PingMs >= 0 ? $"{sys.PingMs}ms" : ""), Paint.Orange, rate == "" ? 190 : 240);
         else if (timer.Active) (icon, text, right, color, width) = (timer.Paused ? "\uE769" : "\uE916", timer.Label, Clock(timer.Remaining), Paint.Red, 210);
@@ -310,7 +318,7 @@ public partial class IslandWindow : Window
             width = idleWidth = need > idleWidth || idleWidth - need > 30 ? Math.Clamp(Math.Ceiling(need / 10) * 10, 100, 470) : idleWidth;
         }
 
-        CIcon.Text = icon; CIcon.Foreground = Tint(color); CText.Text = text; CRight.Text = right; compactWidth = width;
+        CIcon.Text = icon; CIcon.Foreground = rec.Running ? Paint.Red : Tint(color); CText.Text = text; CRight.Text = right; compactWidth = width;
         bool cover = music && Cover() != null; CCover.Visibility = cover ? Visibility.Visible : Visibility.Collapsed; CIcon.Visibility = cover ? Visibility.Collapsed : Visibility.Visible;
         CBars.Visibility = music ? Visibility.Visible : Visibility.Collapsed; CRight.Visibility = music ? Visibility.Collapsed : Visibility.Visible;
         if (music && look == Look.Compact) bars.Start(); else bars.Stop();
@@ -354,6 +362,9 @@ public partial class IslandWindow : Window
                 break;
             case Tab.Download: FillDownloads(); Refit(); break;
             case Tab.Control: if (ticks % 2 == 0) ReadControls(); break;
+            case Tab.Mixer: if (ticks % 2 == 0) ReadMixer(); break;
+            case Tab.Net: RefreshNet(); break;
+            case Tab.Record: RefreshRecord(); break;
             case Tab.Timer: RefreshTimer(); break;
             case Tab.Today: RefreshToday(); if (ticks % 20 == 0) FillTodos(); break;
             case Tab.Procs: if (ticks % 2 == 0) StartProcs(); break;
@@ -410,16 +421,26 @@ public partial class IslandWindow : Window
         if (LDown.Children.Count == 0) Empty(LDown, "沒有正在下載的東西\n瀏覽器和 Steam 開始下載時會自動出現");
     }
 
+    internal void TogglePin(string s) { if (!cfg.Pins.Remove(s)) cfg.Pins.Insert(0, s); if (cfg.Pins.Count > 50) cfg.Pins.RemoveAt(50); cfg.Save(); FillClips(); Refit(); }
+    /// 釘選的在最上面，會存檔；其他的只在記憶體裡。
     void FillClips()
     {
-        LClip.Children.Clear(); KClear.Visibility = clips.Items.Count > 0 ? Visibility.Visible : Visibility.Hidden;
-        if (clips.Items.Count == 0) { Empty(LClip, cfg.WatchClipboard ? "複製文字或圖片後會出現在這裡" : "剪貼簿記錄已關閉，可以從右下角圖示打開"); return; }
-        foreach (var c in clips.Items)
+        LClip.Children.Clear(); KClear.Visibility = clips.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed; var q = KInput.Text.Trim(); bool Fits(string? s) => q == "" || s != null && s.Contains(q, StringComparison.OrdinalIgnoreCase);
+        var all = cfg.Pins.Select(p => (Clip: new Clip(p, null, default), Pin: true)).Concat(clips.Items.Where(c => c.Text == null || !cfg.Pins.Contains(c.Text)).Select(c => (Clip: c, Pin: false))).Where(x => Fits(x.Clip.Text)).ToList();
+        if (all.Count == 0) { Empty(LClip, q != "" ? "沒有找到" : cfg.WatchClipboard ? "複製文字或圖片後會出現在這裡" : "剪貼簿記錄已關閉，可以從右下角圖示打開"); return; }
+        foreach (var (c, pin) in all)
         {
-            UIElement body = c.Image != null ? new Image { Source = c.Image, MaxHeight = 64, HorizontalAlignment = HorizontalAlignment.Left }
-                : new TextBlock { Text = c.Text!.Length > 300 ? c.Text[..300] : c.Text, FontSize = 12.5, Foreground = Paint.Ink, TextWrapping = TextWrapping.Wrap, MaxHeight = 36, TextTrimming = TextTrimming.CharacterEllipsis };
-            var b = new Button { Style = (Style)FindResource("Btn"), Background = (Brush)FindResource("Card"), Padding = new(12, 8, 12, 8), Margin = new(0, 0, 6, 6), Content = body, HorizontalContentAlignment = HorizontalAlignment.Left };
-            b.Click += (_, _) => { if (clips.CopyBack(c)) b.Background = Paint.Of("#1F4D2B"); };
+            var row = new DockPanel(); var color = c.Text != null ? ClipKind.ColorOf(c.Text) : null;
+            if (c.Text != null)
+            {
+                var x = Tiny(pin ? "\uE77A" : "\uE718", pin ? "取消釘選" : "釘選，關掉程式也會留著", () => TogglePin(c.Text)); if (pin) x.Foreground = Paint.Yellow; DockPanel.SetDock(x, Dock.Right); row.Children.Add(x);
+                if (ClipAction(c.Text) is { } act) { var a = Chip(act.Name, act.Go); a.Background = (Brush)FindResource("CardHot"); a.VerticalAlignment = VerticalAlignment.Center; a.Margin = new(8, 0, 2, 0); DockPanel.SetDock(a, Dock.Right); row.Children.Add(a); }
+            }
+            if (color is { } k) row.Children.Add(new Border { Width = 24, Height = 24, CornerRadius = new(7), Background = new SolidColorBrush(k), BorderBrush = Paint.Track, BorderThickness = new(1), Margin = new(0, 0, 10, 0) });
+            row.Children.Add(c.Image != null ? new Image { Source = c.Image, MaxHeight = 64, HorizontalAlignment = HorizontalAlignment.Left }
+                : new TextBlock { Text = color is { } v ? $"{c.Text!.Trim()}　{(c.Text.Trim().StartsWith('#') ? ClipKind.Rgb(v) : ClipKind.Hex(v))}" : c.Text!.Length > 300 ? c.Text[..300] : c.Text, FontSize = 12.5, Foreground = Paint.Ink, TextWrapping = TextWrapping.Wrap, MaxHeight = 36, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+            var b = new Button { Style = (Style)FindResource("Btn"), Background = (Brush)FindResource("Card"), Padding = new(12, 6, 6, 6), Margin = new(0, 0, 6, 6), MinHeight = 40, Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            b.Click += (_, e) => { if (e.OriginalSource == b && clips.CopyBack(c)) b.Background = Paint.Of("#1F4D2B"); };
             LClip.Children.Add(b);
         }
     }
@@ -520,10 +541,10 @@ public partial class IslandWindow : Window
         cfg.Reminders = [new() { Text = "交影像處理作業", At = DateTime.Now.AddDays(3).AddHours(5), Early = 60 }, new() { Text = "影像處理課", At = DateTime.Now.AddHours(20), Repeat = Repeat.Weekly }, new() { Text = "關火", At = DateTime.Now.AddMinutes(-2), Done = true }];
         cfg.Shelf = [Environment.ProcessPath!, @"C:\Windows\notepad.exe", @"C:\Windows", @"C:\Windows\Web\Wallpaper\Windows\img0.jpg", @"C:\Windows\win.ini"]; blue.Items = [new("", "soundcore V20i", true, 70), new("", "無線滑鼠", false, -1)]; FillBlue();
         Bubble("我的顯卡現在會太熱嗎？", true); Bubble("現在 49 度，很正常。超過 85 度我會主動提醒你。", false); ShowSnip("Image segmentation is the process of partitioning a digital image into multiple regions."); stats.Fake();
-        foreach (var t in tabs) { if (t.Id == Tab.Timer) { Open(t.Id); await Task.Delay(700); Save("tab-Timer-idle"); timer.Start("番茄鐘", TimeSpan.FromMinutes(25)); }
+        FakePlus(); foreach (var t in tabs) { if (t.Id == Tab.Timer) { Open(t.Id); await Task.Delay(700); Save("tab-Timer-idle"); timer.Start("番茄鐘", TimeSpan.FromMinutes(25)); }
             Open(t.Id); keepUntil = DateTime.Now.AddMinutes(1); await Task.Delay(t.Id == Tab.Procs ? 4500 : 900); Refresh(); await Task.Delay(100); Save("tab-" + t.Id); }
         Settle(); await Task.Delay(600); Save("compact-timer");
-        timer.Stop(); media.Current = null; downloads.Items = []; cfg.IdleItems = ["Time", "Weather", "Cpu", "Ram", "Net", "Battery"]; cfg.Accent = "#FF6B9E"; cfg.Background = "#1B1030"; ApplySettings(); await Task.Delay(700); Save("compact-custom");
+        await ShotsPlus(Save); timer.Stop(); media.Current = null; downloads.Items = []; cfg.IdleItems = ["Time", "Weather", "Cpu", "Ram", "Net", "Battery"]; cfg.Accent = "#FF6B9E"; cfg.Background = "#1B1030"; ApplySettings(); await Task.Delay(700); Save("compact-custom");
         int[] fake = new int[600 * 400]; for (int i = 0; i < fake.Length; i++) fake[i] = (i % 600 * 255 / 600) << 16 | (i / 600 * 255 / 400) << 8 | 160; var sn = new SnipWindow(fake, 600, 400).Preview(new Rect(300, 200, 500, 240));
         using (var f = File.Create(Path.Combine(dir, "snip.png"))) { var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(sn)); enc.Save(f); }
         OpenSettings(); File.WriteAllText(Path.Combine(dir, "place.txt"), $"島中心 {Left + Width / 2:0} 半寬 240，設定視窗 {settings!.Left:0},{settings.Top:0} 寬 {settings.Width:0}，螢幕 {SystemParameters.WorkArea.Width:0}x{SystemParameters.WorkArea.Height:0}"); await settings!.Shots(dir);

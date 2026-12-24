@@ -5,11 +5,13 @@ namespace DynamicIsland.Services;
 
 public sealed record Clip(string? Text, BitmapSource? Image, DateTime At);
 
-/// 只存在記憶體裡，關掉就沒了，不寫進硬碟。
+/// 只存在記憶體裡，關掉就沒了，不寫進硬碟（使用者自己釘選的除外）。
 public sealed class ClipboardService
 {
     public readonly List<Clip> Items = new();
     public event Action? Changed;
+    public event Action<string>? Copied;                     // 使用者剛複製了文字（從這裡複製回去的不算）
+    string mine = "";
     readonly Settings cfg; readonly Dispatcher ui; bool busy;
     public ClipboardService(Settings s, Dispatcher d) { cfg = s; ui = d; }
 
@@ -36,7 +38,7 @@ public sealed class ClipboardService
         if (d.GetDataPresent(DataFormats.UnicodeText) && d.GetData(DataFormats.UnicodeText) is string t && !string.IsNullOrWhiteSpace(t))
         {
             if (t.Length > 200_000) return;
-            Items.RemoveAll(c => c.Text == t); Add(new Clip(t, null, DateTime.Now));
+            Items.RemoveAll(c => c.Text == t); Add(new Clip(t, null, DateTime.Now)); if (t != mine) Copied?.Invoke(t); mine = "";
         }
         else if (d.GetDataPresent(DataFormats.Bitmap) && Clipboard.GetImage() is { } img)
         {
@@ -47,7 +49,7 @@ public sealed class ClipboardService
         }
     }
 
-    void Add(Clip c) { Items.Insert(0, c); if (Items.Count > 15) Items.RemoveAt(15); Changed?.Invoke(); }
+    void Add(Clip c) { Items.Insert(0, c); if (Items.Count > 30) Items.RemoveAt(30); Changed?.Invoke(); }
 
     /// 密碼管理程式會標記「不要記錄」，要尊重它。
     static bool IsSecret(IDataObject d)
@@ -58,7 +60,7 @@ public sealed class ClipboardService
 
     public bool CopyBack(Clip c)
     {
-        try { if (c.Text != null) Clipboard.SetDataObject(c.Text, true); else if (c.Image != null) Clipboard.SetImage(c.Image); return true; }
+        try { mine = c.Text ?? ""; if (c.Text != null) Clipboard.SetDataObject(c.Text, true); else if (c.Image != null) Clipboard.SetImage(c.Image); return true; }
         catch (Exception e) { Log.Write("複製回剪貼簿", e); return false; }
     }
     public void Clear() { Items.Clear(); Changed?.Invoke(); }

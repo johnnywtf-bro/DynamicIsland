@@ -21,13 +21,14 @@ public sealed class SystemMonitor
     }
     public bool HasPing => PingHistory[^1] != int.MinValue;
 
-    readonly Settings cfg;
+    readonly Settings cfg; readonly NetLog? log;
+    public int RouterMs = -1; public volatile bool WatchRouter; // 打開網路頁時才量路由器
     readonly PdhGpu pdh = new();
     long idle0, kernel0, user0, rx0, tx0;
     DateTime netAt;
     NetworkInterface? nic; string nicId = ""; int nicAge;
 
-    public SystemMonitor(Settings s) => cfg = s;
+    public SystemMonitor(Settings s, NetLog? l = null) { cfg = s; log = l; }
 
     public void Start(CancellationToken ct)
     {
@@ -98,9 +99,13 @@ public sealed class SystemMonitor
             PingMs = ms;
             Array.Copy(PingHistory, 1, PingHistory, 0, PingHistory.Length - 1);
             PingHistory[^1] = ms;
-            try { await Task.Delay(Active ? 2000 : 8000, ct); } catch { return; }
+            var health = Health.Ok;
+            try { health = await probe.Check(cfg.PingHost, ms >= 0); if (WatchRouter) RouterMs = await probe.Router(); } catch (Exception e) { Log.Write("網路檢查", e); }
+            log?.Step(DateTime.Now, health);
+            try { await Task.Delay(Active || health != Health.Ok || log?.Doubt == true ? 2000 : 8000, ct); } catch { return; }
         }
     }
+    readonly NetProbe probe = new();
 }
 
 /// 用 Windows 效能計數器讀顯示卡使用率，各廠牌通用，也不會喚醒睡著的顯卡。

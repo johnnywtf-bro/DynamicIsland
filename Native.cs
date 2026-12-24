@@ -70,7 +70,7 @@ internal static unsafe class Native
     }
 
     /// 擷取螢幕上一塊區域，回傳 0x00RRGGBB 陣列（由上到下）。
-    public static int[]? Capture(int x, int y, int w, int h)
+    public static int[]? Capture(int x, int y, int w, int h, bool cursor = false)
     {
         if (w <= 0 || h <= 0) return null;
         IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen), bmp = CreateCompatibleBitmap(screen, w, h);
@@ -78,6 +78,7 @@ internal static unsafe class Native
         {
             var old = SelectObject(mem, bmp);
             bool ok = BitBlt(mem, 0, 0, w, h, screen, x, y, 0x00CC0020);
+            if (ok && cursor) DrawCursor(mem, x, y);
             SelectObject(mem, old);
             if (!ok) return null;
             var bi = new BITMAPINFOHEADER { biSize = 40, biWidth = w, biHeight = -h, biPlanes = 1, biBitCount = 32 };
@@ -86,6 +87,19 @@ internal static unsafe class Native
         }
         finally { DeleteObject(bmp); DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen); }
     }
+
+    [StructLayout(LayoutKind.Sequential)] struct CURSORINFO { public int Size, Flags; public IntPtr Cursor; public POINT At; }
+    [StructLayout(LayoutKind.Sequential)] struct ICONINFO { public int IsIcon, X, Y; public IntPtr Mask, Color; }
+    [DllImport("user32")] static extern bool GetCursorInfo(ref CURSORINFO c);
+    [DllImport("user32")] static extern bool GetIconInfo(IntPtr i, out ICONINFO o);
+    [DllImport("user32")] static extern bool DrawIconEx(IntPtr dc, int x, int y, IntPtr i, int w, int h, uint step, IntPtr brush, uint flags);
+    static void DrawCursor(IntPtr dc, int x, int y)
+    {
+        var c = new CURSORINFO { Size = Marshal.SizeOf<CURSORINFO>() }; if (!GetCursorInfo(ref c) || c.Flags != 1 || !GetIconInfo(c.Cursor, out var i)) return;
+        DrawIconEx(dc, c.At.X - i.X - x, c.At.Y - i.Y - y, c.Cursor, 0, 0, 0, 0, 3); if (i.Mask != 0) DeleteObject(i.Mask); if (i.Color != 0) DeleteObject(i.Color);
+    }
+    [DllImport("user32")] public static extern bool SetWindowDisplayAffinity(IntPtr h, uint mode); // 0x11＝不要被錄到
+    [DllImport("user32")] public static extern IntPtr MonitorFromPoint(POINT p, uint flags);
 
     public static void PressWinH()
     {

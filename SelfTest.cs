@@ -34,6 +34,26 @@ static class SelfTest
 
             Check("翻譯方向", AiService.Translator("今日はとても寒い") == AiService.ToChinese && AiService.Translator("影像處理 homework 週五交") == AiService.ToEnglish && AiService.Translator("Hello 世界, this is a long sentence") == AiService.ToChinese);
 
+            // ── 音量、斷線、搜尋、剪貼簿、專注 ──
+            var au = Audio.Apps(); foreach (var x in au) Audio.SetApp(x.Key, x.Volume, x.Muted); var au2 = Audio.Apps(); Check("各程式音量", au.Count > 0 && au2.Where(x => au.Any(y => y.Key == x.Key)).All(x => Math.Abs(x.Volume - au.First(y => y.Key == x.Key).Volume) < 1.5), string.Join(" | ", au.Select(x => $"{x.Name} {x.Volume}%{(x.Muted ? " 靜音" : "")}{(x.Playing ? " 播放中" : "")}")));
+            var nl = new NetLog(false) { Host = "game" }; var t0 = new DateTime(2026, 12, 24, 10, 0, 0); void Net(double sec, Health h) => nl.Step(t0.AddSeconds(sec), h); var say2 = new List<string>(); nl.Changed += (x, down) => say2.Add($"{(down ? "斷" : "通")}{x.Cause}{x.Length.TotalSeconds:0}");
+            Net(0, Health.Ok); Net(8, Health.Line); Net(10, Health.Ok); Net(18, Health.Router); Net(20, Health.Router); Net(22, Health.Router); Net(30, Health.Router); Net(32, Health.Ok); Check("掉一次不算、連續才算斷線", string.Join(",", say2) == "斷Router4,通Router14", string.Join(",", say2));
+            say2.Clear(); Net(40, Health.Line); Net(44, Health.Line); Net(5000, Health.Adapter); Net(5010, Health.Adapter); Net(5030, Health.Ok); Net(5038, Health.Server); Net(5042, Health.Server); Net(5044, Health.Line); Net(5048, Health.Line); Check("睡眠不算斷線、伺服器分開記", string.Join(",", say2) == "斷Line4,通Line4,斷Server4,通Server6,斷Line4" && nl.Items.Count == 4, string.Join(",", say2));
+            var pr = new NetProbe(); var h1 = await pr.Check("1.1.1.1", true); var h2 = await pr.Check("192.0.2.1", false); Check("有網路時不誤報", h1 == Health.Ok && h2 == Health.Ok, $"路由器 {await pr.Router()}ms");
+
+            foreach (var (q, want) in new[] { ("1+2*3", "7"), ("(1+2)×3÷2", "4.5"), ("0.1+0.2", "0.3"), ("2^10", "1024"), ("200*15%", "30"), ("100+10%", "110"), ("100-10%", "90"), ("10%3", "1"), ("sqrt(144)", "12"), ("根號2*根號2", "2"), ("sin(30)", "0.5"), ("-2^2", "-4"), ("1,234+1", "1235"), ("１２＋３＝", "15"), ("tan(90)", ""), ("1/0", ""), ("2026", ""), ("7-zip", ""), ("c++", ""), ("3*", ""), ("2026-12-24", "1990") })
+            { var v = Calc.Eval(q); Check("算 " + q, (v == null ? "" : Calc.Num(v.Value.Value).Replace(",", "")) == want, v?.Value.ToString() ?? "看不懂"); }
+            foreach (var (q, want) in new[] { ("10公里換英里", "6.21371 英里"), ("5 kg to lb", "11.0231 磅"), ("30坪", "99.1736 平方公尺"), ("100f to c", "37.7778 °C"), ("攝氏 5", ""), ("36.5 攝氏", "97.7 °F"), ("90 min", "1.5 小時"), ("6 ft in cm", "182.88 公分"), ("2台斤是幾公克", "1,200 公克"), ("1.5gb", "1,536 MB"), ("5 km to kg", ""), ("3 apples", ""), ("100 km/h", "27.7778 公尺／秒") })
+            { var v = Calc.Convert(q); Check("換 " + q, (v.Count == 0 ? "" : v[0].Value) == want, string.Join(" | ", v)); }
+            Check("比對名稱", SearchService.Score("vsc", "Visual Studio Code") == 55 && SearchService.Score("code", "Visual Studio Code") == 75 && SearchService.Score("記事", "記事本") == 90 && SearchService.Score("studio visual", "Visual Studio Code") == 75 && SearchService.Score("xyz", "記事本") == 0);
+            Check("搜尋字串不會變成指令", SearchService.Sql("a' OR 1=1 --") .Contains("a''") && SearchService.Sql("50%_[x]").Contains("50[%][_][[]x]"));
+            var se = new SearchService(new Settings()); var sw = Stopwatch.StartNew(); await se.Warm(); long warm = sw.ElapsedMilliseconds; var np = se.Quick("notepad"); Check("找程式", se.AppCount > 20 && np.Count > 0 && SearchService.Icon(np[0]) != null, $"{se.AppCount} 個，{warm}ms，{string.Join(" | ", np.Select(x => x.Title))}");
+            var doc = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory); var some = Directory.EnumerateFileSystemEntries(doc).Select(Path.GetFileName).FirstOrDefault(x => !x!.EndsWith(".lnk") && x != "desktop.ini" && x.Length > 2); sw.Restart(); var fs = some == null ? [] : se.Files(Path.GetFileNameWithoutExtension(some)); Check("找檔案", some == null || fs.Any(x => x.Title == some), $"{sw.ElapsedMilliseconds}ms 用索引={se.IndexWorks}，{fs.Count} 筆"); Check("找不到就是空的", se.Files("qqzzxx不存在的檔案").Count == 0);
+
+            Check("剪貼簿分類", ClipKind.Of("https://example.com/a?b=1") == ClipSort.Url && ClipKind.Of("www.example.com") == ClipSort.Url && ClipKind.Of("file:///C:/x") == ClipSort.Plain && ClipKind.Of("javascript:alert(1)") == ClipSort.Plain && ClipKind.Of("#5AC8FA") == ClipSort.Color && ClipKind.Of("#fa0") == ClipSort.Color && ClipKind.Of("#123") == ClipSort.Plain && ClipKind.Of("rgb(1, 2, 3)") == ClipSort.Color && ClipKind.Of("rgb(1,2,999)") == ClipSort.Plain
+                && ClipKind.Of("C:\\Windows") == ClipSort.Path && ClipKind.Of("The cat sleeps on the chair.") == ClipSort.Foreign && ClipKind.Of("今日はとても寒いです") == ClipSort.Foreign && ClipKind.Of("int main() { return 0; } // hello there my friend") == ClipSort.Plain && ClipKind.Of("今天去買牛奶 milk") == ClipSort.Plain && ClipKind.Of("git commit -m fix bug now") == ClipSort.Foreign == false);
+            var fo = new Settings { FocusApps = ["LeagueClient"] }; Check("專注偵測", FocusGuard.Find(fo, "chrome", "貓咪影片 - YouTube - Google Chrome", null) == "YouTube" && FocusGuard.Find(fo, "notepad", "YouTube 筆記", null) == null && FocusGuard.Find(fo, "chrome", "作業說明", null) == null && FocusGuard.Find(fo, "leagueclient", "", null) != null && FocusGuard.Find(fo, "x", "", "Dinkum") == "Dinkum");
+
             // ── 截圖抓文字 ──
             o.Add("資訊 文字辨識語言 " + string.Join("、", ScreenText.Languages().Select(l => l.Name)));
             foreach (var (say, size) in new[] { ("影像處理的作業要在星期五以前交", 16), ("Image segmentation splits a picture into regions", 14) })
@@ -99,6 +119,32 @@ static class SelfTest
         var cfg = new Settings { OnlineAi = true, OnlineUrl = "http://127.0.0.1:11434/v1", OnlineKey = AiService.Lock("test") }; using var ai = new AiService(cfg); var text = "";
         try { Task.Run(async () => { var m = await ai.Models(); cfg.OnlineModel = m.First(x => x.StartsWith("qwen")); text = string.Join(",", m) + "\n"; await foreach (var p in ai.Ask("Image segmentation divides a picture into several regions.", "", false, default, AiService.Translator("Image segmentation"))) text += p; }).GetAwaiter().GetResult(); } catch (Exception e) { text += "錯誤 " + e; }
         File.WriteAllText(file, text); return text.Contains("影像") || text.Contains("圖像") ? 0 : 1;
+    }
+
+    /// 錄主螢幕左上角一小塊：影片 5 秒、GIF 3 秒，同時用另一種方法截一張圖來比對。會播一個小到聽不見的音，確認聲音有錄到而且對得上時間。
+    public static int RunRecord(string dir)
+    {
+        Directory.CreateDirectory(dir); var o = new List<string>(); var area = new Int32Rect(101, 51, 641, 401); int bad = 0;
+        string? Record(bool gif, bool sound, int ms, Action? mid)
+        {
+            var r = new Recorder(); string? file = null; string say = "沒有回報"; using var ok = new ManualResetEventSlim(); r.Done += (f, s) => { file = f; say = s; ok.Set(); };
+            bool heavy = !gif && Environment.GetEnvironmentVariable("REC_FULL") == "1"; // 整個螢幕、60 格
+            if (r.Start(new(heavy ? new(0, 0, Native.GetSystemMetrics(0), Native.GetSystemMetrics(1)) : area, gif, heavy ? 60 : 30, sound, false, dir)) is { } no) { o.Add("失敗 " + no); bad++; return null; } while (r.Elapsed.TotalMilliseconds < ms && r.Running) { if (mid != null && r.Elapsed.TotalMilliseconds > 2000) { mid(); mid = null; } Thread.Sleep(5); }
+            r.Stop(); if (!ok.Wait(15000) || file == null) bad++; o.Add($"{(file != null ? "通過" : "失敗")} {(gif ? "GIF" : "影片")} {file} {say}"); return file;
+        }
+        var a = Task.Run(() => Record(false, true, 5000, () =>
+        {
+            var px = Native.Capture(area.X, area.Y, area.Width, area.Height)!; var b = BitmapSource.Create(area.Width, area.Height, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, px, area.Width * 4); var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(b)); using (var f = File.Create(Path.Combine(dir, "same.png"))) enc.Save(f);
+            var ms = new MemoryStream(); using (var w = new BinaryWriter(ms, System.Text.Encoding.ASCII, true)) { int n = 48000; w.Write("RIFF"u8); w.Write(36 + n * 2); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(48000); w.Write(96000); w.Write((short)2); w.Write((short)16); w.Write("data"u8); w.Write(n * 2); for (int i = 0; i < n; i++) w.Write((short)(120 * Math.Sin(i * 2 * Math.PI * 17000 / 48000))); }
+            ms.Position = 0; new System.Media.SoundPlayer(ms).Play();
+        }));
+        using var self = Process.GetCurrentProcess(); var w0 = Stopwatch.StartNew(); if (Environment.GetEnvironmentVariable("REC_FULL") == "1") { a.Wait(); self.Refresh(); File.WriteAllText(Path.Combine(dir, "load.txt"), $"CPU {self.TotalProcessorTime.TotalSeconds / w0.Elapsed.TotalSeconds * 100:0}% 一個核心，記憶體 {self.PrivateMemorySize64 / 1e6:0} MB"); return bad; }
+        var g = Task.Run(() => Record(true, false, 3000, null)); Task.WaitAll(a, g); 
+        if (a.Result is { } mp4) Task.Run(async () => // 轉成 WAV，方便檢查錄到的聲音
+        {
+            using var src = File.OpenRead(mp4); using var dst = File.Create(Path.Combine(dir, "sound.wav")); var job = await new Windows.Media.Transcoding.MediaTranscoder().PrepareStreamTranscodeAsync(src.AsRandomAccessStream(), dst.AsRandomAccessStream(), Windows.Media.MediaProperties.MediaEncodingProfile.CreateWav(Windows.Media.MediaProperties.AudioEncodingQuality.High)); await job.TranscodeAsync();
+        }).GetAwaiter().GetResult();
+        File.WriteAllLines(Path.Combine(dir, "report.txt"), o); return bad;
     }
 
     public static int RunAi(string file)

@@ -26,6 +26,7 @@
           <Border x:Name="BBadge" DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="18" VerticalAlignment="Center">
             <TextBlock x:Name="BIcon" FontFamily="{StaticResource Ico}" FontSize="17" Foreground="#0A0A0C" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
+          <Button x:Name="BAct" DockPanel.Dock="Right" Style="{StaticResource Btn}" Background="{StaticResource CardHot}" Padding="13,7" Margin="10,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5"/>
           <StackPanel VerticalAlignment="Center" Margin="12,0,0,0">
             <TextBlock x:Name="BTitle" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis"/>
             <TextBlock x:Name="BText" FontSize="12" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
@@ -80,9 +81,57 @@
                   <StackPanel x:Name="LBlue"/>
                 </StackPanel>
               </Border>
-              <UniformGrid x:Name="LQuick" Columns="4" Margin="-3,6,-3,0"/>
+              <UniformGrid x:Name="LQuick" Columns="5" Margin="-3,6,-3,0"/>
               <UniformGrid x:Name="LShort" Columns="6" Margin="-3,4,-3,0"/>
             </StackPanel>
+
+            <!-- 音量 -->
+            <StackPanel x:Name="PMixer">
+              <Border Background="{StaticResource Card}" CornerRadius="14" Padding="8,7">
+                <DockPanel>
+                  <Button x:Name="XMute" DockPanel.Dock="Left" Style="{StaticResource IconBtn}"/>
+                  <TextBlock DockPanel.Dock="Left" Text="主音量" FontWeight="SemiBold" Width="66" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                  <TextBlock x:Name="XText" DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                  <c:SlideBar x:Name="XBar" Margin="8,0,4,0"/>
+                </DockPanel>
+              </Border>
+              <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="254" Margin="0,6,0,0"><StackPanel x:Name="LMix"/></ScrollViewer>
+            </StackPanel>
+
+            <!-- 網路紀錄 -->
+            <DockPanel x:Name="PNet">
+              <Border DockPanel.Dock="Top" Background="{StaticResource Card}" CornerRadius="14" Padding="14,10">
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="160"/></Grid.ColumnDefinitions>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="HTitle" FontSize="15" FontWeight="SemiBold"/><TextBlock x:Name="HInfo" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,3,0,0" TextWrapping="Wrap"/><TextBlock x:Name="HSum" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,3,8,0" TextWrapping="Wrap"/>
+                  </StackPanel>
+                  <c:WeekBars x:Name="HBars" Floor="3" Grid.Column="1" Height="58"/>
+                </Grid>
+              </Border>
+              <DockPanel x:Name="NTools" DockPanel.Dock="Top" Margin="2,6,0,4">
+                <Button x:Name="NClear" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="10,3" Content="清除" FontSize="12"/>
+                <Button x:Name="NCopy" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="10,3" Content="複製紀錄" FontSize="12" ToolTip="可以貼給網路公司的客服看"/>
+                <TextBlock Text="斷線紀錄，保留 60 天" FontSize="12" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+              </DockPanel>
+              <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="LNet"/></ScrollViewer>
+            </DockPanel>
+
+            <StackPanel x:Name="PRecord"/>
+
+            <!-- 搜尋 -->
+            <DockPanel x:Name="PSearch">
+              <Border DockPanel.Dock="Top" Background="{StaticResource Card}" CornerRadius="16" Padding="12,3,8,3" Margin="0,0,0,8">
+                <DockPanel>
+                  <TextBlock Text="&#xE721;" FontFamily="{StaticResource Ico}" FontSize="15" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <Grid>
+                    <TextBlock x:Name="SHint" Text="找程式、檔案，或直接打算式" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="SInput" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" VerticalAlignment="Center" Padding="0,5" FontSize="14" MaxLength="200"/>
+                  </Grid>
+                </DockPanel>
+              </Border>
+              <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="LFind"/></ScrollViewer>
+            </DockPanel>
 
             <!-- 計時器 -->
             <Grid x:Name="PTimer">
@@ -92,6 +141,7 @@
                 <TextBlock x:Name="TLabel" FontSize="16" FontWeight="SemiBold"/>
                 <TextBlock x:Name="TInfo" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,2,0,8"/>
                 <WrapPanel x:Name="LPreset"/>
+                <Button x:Name="TFocus" Style="{StaticResource Btn}" Padding="0,2" Margin="0,0,0,4" FontSize="12" HorizontalAlignment="Left" ToolTip="番茄鐘進行時先收著一般通知，看影片或玩遊戲會提醒你"/>
                 <StackPanel x:Name="TButtons" Orientation="Horizontal">
                   <Button x:Name="TPlay" Style="{StaticResource IconBtn}" FontSize="20" Width="48" Height="40" Background="{StaticResource Card}"/>
                   <Button x:Name="TAdd" Style="{StaticResource Btn}" Content="＋1 分" Height="40" Padding="14,0" Margin="8,0" Background="{StaticResource Card}"/>
@@ -191,10 +241,16 @@
             </DockPanel>
 
             <DockPanel x:Name="PClip">
-              <DockPanel DockPanel.Dock="Top" Margin="2,0,0,6">
-                <Button x:Name="KClear" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="10,3" Content="全部清除" FontSize="12"/>
-                <TextBlock Text="點一下就複製回來，關掉程式後不保留" FontSize="12" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
-              </DockPanel>
+              <Border DockPanel.Dock="Top" Background="{StaticResource Card}" CornerRadius="16" Padding="12,3,8,3" Margin="0,0,0,8">
+                <DockPanel>
+                  <TextBlock Text="&#xE721;" FontFamily="{StaticResource Ico}" FontSize="15" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <Button x:Name="KClear" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="10,4" Content="全部清除" FontSize="12" ToolTip="釘選的會留著"/>
+                  <Grid>
+                    <TextBlock x:Name="KHint" Text="搜尋複製過的文字，點一下就複製回來" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="KInput" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" VerticalAlignment="Center" Padding="0,5" FontSize="14" MaxLength="200"/>
+                  </Grid>
+                </DockPanel>
+              </Border>
               <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="LClip"/></ScrollViewer>
             </DockPanel>
 
@@ -215,6 +271,9 @@
               <ScrollViewer x:Name="AScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="LAi"/></ScrollViewer>
             </DockPanel>
           </Grid>
+
+          <!-- 第一次開啟的教學，蓋在最上面 -->
+          <Border x:Name="PGuide" Grid.RowSpan="3" Background="#0A0A0C" Padding="24,20,24,16" Visibility="Collapsed"><StackPanel x:Name="LGuide"/></Border>
         </Grid>
       </Grid>
     </Border>

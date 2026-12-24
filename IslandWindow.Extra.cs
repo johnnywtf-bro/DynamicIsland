@@ -13,7 +13,11 @@ namespace DynamicIsland;
 public partial class IslandWindow
 {
     SettingsWindow? settings; internal event Action? SettingsChanged;
-    internal string ActiveHotkey { get; private set; } = ""; internal string SnipHotkey { get; private set; } = "";
+    /// Auto 是沒有自己指定時依序試的組合，被別的程式用走就換下一個。
+    internal static readonly (int Id, string Name, string Hint, string[] Auto)[] Keys = [(3, "快速搜尋", "找程式、檔案、計算", ["Ctrl+Alt+F", "Ctrl+Alt+S", "Ctrl+Alt+K"]), (1, "問 AI", "", ["Ctrl+Alt+Space", "Ctrl+Alt+I", "Ctrl+Alt+Q"]), (2, "抓畫面上的文字", "框一塊，再翻譯或解釋", ["Ctrl+Alt+O", "Ctrl+Alt+J", "Ctrl+Alt+Y"]), (4, "開始和停止錄影", "", ["Ctrl+Alt+R", "Ctrl+Alt+E", "Ctrl+Alt+U"])];
+    internal readonly Dictionary<int, string> HotkeyOf = new(); internal string SnipHotkey => HotkeyOf.GetValueOrDefault(2, "");
+    internal string WantKey(int id) => id switch { 1 => cfg.Hotkey, 2 => cfg.HotkeySnip, 3 => cfg.HotkeySearch, _ => cfg.HotkeyRecord };
+    internal void SetKey(int id, string s) { if (id == 1) cfg.Hotkey = s; else if (id == 2) cfg.HotkeySnip = s; else if (id == 3) cfg.HotkeySearch = s; else cfg.HotkeyRecord = s; }
     internal AiService Ai => ai; internal WeatherService WeatherInfo => weather;
 
     public void OpenSettings()
@@ -34,7 +38,7 @@ public partial class IslandWindow
     {
         accent = Try(cfg.Accent); var bg = (Try(cfg.Background) ?? Paint.Of("#0A0A0C")).Color;
         bg.A = (byte)Math.Clamp(cfg.Opacity * 2.55, 40, 255); Island.Background = new SolidColorBrush(bg);
-        MBar.Background = Tint(Paint.Pink); VBar.Color = Tint(Paint.Green); LBar.Color = Tint(Paint.Yellow); VBar.InvalidateVisual(); LBar.InvalidateVisual();
+        MBar.Background = Tint(Paint.Pink); VBar.Color = Tint(Paint.Green); LBar.Color = Tint(Paint.Yellow); VBar.InvalidateVisual(); XBar.Color = VBar.Color; XBar.InvalidateVisual(); mix.Clear(); LBar.InvalidateVisual();
     }
     static SolidColorBrush? Try(string s) { try { return s == "" ? null : Paint.Of(s); } catch (FormatException) { return null; } }
 
@@ -53,16 +57,14 @@ public partial class IslandWindow
     internal static readonly (string Key, string Name)[] IdleChoices = [("Time", "時間"), ("Date", "日期"), ("Cpu", "CPU"), ("Gpu", "GPU"), ("Temp", "GPU 溫度"), ("Ram", "記憶體"), ("Ping", "Ping"), ("Net", "下載速度"), ("Battery", "電池"), ("Buds", "耳機電量"), ("Remind", "下個提醒"), ("Weather", "天氣")];
 
     // ───────── 快捷鍵 ─────────
-    /// 設定的組合鍵被別的程式占用時回傳 false。
-    internal bool BindHotkey()
+    /// 全部重新登記。回傳指定的那一組有沒有成功；自己指定的先登記，自動挑的再避開它們。
+    internal bool BindHotkey(int asked = 1)
     {
-        Native.UnregisterHotKey(hwnd, 1); ActiveHotkey = "";
-        foreach (var name in cfg.Hotkey != "" ? [cfg.Hotkey] : new[] { "Ctrl+Alt+Space", "Ctrl+Alt+I", "Ctrl+Alt+Q" })
-            if (ParseHotkey(name) is { } k && Native.RegisterHotKey(hwnd, 1, k.Mod | 0x4000, k.Vk)) { ActiveHotkey = name; break; }
-        Native.UnregisterHotKey(hwnd, 2); SnipHotkey = "";
-        foreach (var name in new[] { "Ctrl+Alt+O", "Ctrl+Alt+J", "Ctrl+Alt+Y" }) if (name != ActiveHotkey && ParseHotkey(name) is { } k && Native.RegisterHotKey(hwnd, 2, k.Mod | 0x4000, k.Vk)) { SnipHotkey = name; break; }
-        ASnip.ToolTip = "框選畫面，抓出文字再翻譯或解釋" + (SnipHotkey == "" ? "" : $"（{SnipHotkey}）");
-        AHint.Text = ActiveHotkey == "" ? "問我任何事…" : $"問我任何事…（{ActiveHotkey}）"; return ActiveHotkey != "";
+        PauseHotkey(); HotkeyOf.Clear();
+        foreach (var (id, _, _, auto) in Keys.OrderBy(k => WantKey(k.Id) == ""))
+            foreach (var name in WantKey(id) is { Length: > 0 } own ? [own] : auto)
+                if (!HotkeyOf.ContainsValue(name) && ParseHotkey(name) is { } k && Native.RegisterHotKey(hwnd, id, k.Mod | 0x4000, k.Vk)) { HotkeyOf[id] = name; break; }
+        string Tip(int id) => HotkeyOf.TryGetValue(id, out var k) ? $"（{k}）" : ""; ASnip.ToolTip = "框選畫面，抓出文字再翻譯或解釋" + Tip(2); AHint.Text = "問我任何事…" + Tip(1); SHint.Text = "找程式、檔案，或直接打算式" + Tip(3); return HotkeyOf.ContainsKey(asked);
     }
     internal static (uint Mod, uint Vk)? ParseHotkey(string s)
     {
@@ -70,7 +72,7 @@ public partial class IslandWindow
         foreach (var p in parts[..^1]) mod |= p switch { "Alt" => 1u, "Ctrl" => 2u, "Shift" => 4u, "Win" => 8u, _ => 0u };
         return Enum.TryParse<Key>(parts[^1], out var key) && KeyInterop.VirtualKeyFromKey(key) is > 0 and var vk && (mod & 11) != 0 ? (mod, (uint)vk) : null;
     }
-    internal void PauseHotkey() => Native.UnregisterHotKey(hwnd, 1);
+    internal void PauseHotkey() { foreach (var k in Keys) Native.UnregisterHotKey(hwnd, k.Id); }
 
     // ───────── 電池 ─────────
     int battery = -1; bool? plugged; bool lowWarned;
@@ -92,9 +94,10 @@ public partial class IslandWindow
         LBar.Changed += (v, _) => { LText.Text = $"{v:0}%"; wantLight = v; PushLight(); };
         Quick("Mic", "\uE720", "麥克風", () => { if (Audio.MicMuted is { } m) Audio.MicMuted = !m; ReadControls(); });
         Quick("Shot", "\uE7A8", "截圖", () => { TuckAway(); Run("ms-screenclip:"); });
+        Quick("Rec", "\uE7C8", "錄影", () => Select(Tab.Record));
         Quick("Task", "\uE9D9", "工作管理員", () => Run("taskmgr.exe"));
         Quick("Lock", "\uE72E", "鎖定電腦", () => Native.LockWorkStation());
-        FillShortcuts(); FillPresets(); BuildMorePages();
+        FillShortcuts(); FillPresets(); BuildMorePages(); BuildPlusPages();
 
         TPlay.Click += (_, _) => { timer.Toggle(); RefreshTimer(); }; TAdd.Click += (_, _) => { timer.Add(TimeSpan.FromMinutes(1)); RefreshTimer(); }; TStop.Click += (_, _) => { timer.Stop(); RefreshTimer(); Refit(); };
     }
@@ -162,17 +165,18 @@ public partial class IslandWindow
     void FillPresets()
     {
         LPreset.Children.Clear();
-        foreach (var (name, min) in new[] { ("番茄鐘", cfg.FocusMinutes), ("休息", cfg.BreakMinutes), ("倒數", 3.0), ("倒數", 10), ("倒數", 30), ("倒數", 60) })
+        foreach (var (name, min) in new[] { (Pomodoro, cfg.FocusMinutes), ("休息", cfg.BreakMinutes), ("倒數", 3.0), ("倒數", 10), ("倒數", 30), ("倒數", 60) })
         {
             var b = new Button { Style = (Style)FindResource("Btn"), Background = (Brush)FindResource("Card"), Padding = new(12, 7, 12, 7), Margin = new(0, 0, 6, 6), Content = name == "倒數" ? $"{min:0} 分鐘" : $"{name} {min:0} 分" };
-            b.Click += (_, _) => { timer.Start(name, TimeSpan.FromMinutes(min)); RefreshTimer(); Refit(); }; LPreset.Children.Add(b);
+            b.Click += (_, _) => { StartTimer(name, min); }; LPreset.Children.Add(b);
         }
     }
 
     void RefreshTimer()
     {
         bool on = timer.Active; LPreset.Visibility = on ? Visibility.Collapsed : Visibility.Visible; TButtons.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        TLabel.Text = on ? timer.Label : "要計時多久？"; TInfo.Text = !on ? "番茄鐘的長度可以在設定裡改" : timer.Paused ? "暫停中" : $"{DateTime.Now + timer.Remaining:HH:mm} 結束";
+        TLabel.Text = on ? timer.Label : "要計時多久？"; TInfo.Text = !on ? "番茄鐘的長度可以在設定裡改" : timer.Paused ? "暫停中" : $"{DateTime.Now + timer.Remaining:HH:mm} 結束" + (Focusing && held > 0 ? $"　先收著 {held} 則通知" : "");
+        TFocus.Content = "專注模式：" + (cfg.FocusMode ? "開" : "關"); TFocus.Foreground = cfg.FocusMode ? Paint.Green : Paint.Dim; Show(TFocus, !on || timer.Label == Pomodoro);
         TPlay.Content = timer.Paused ? "\uE768" : "\uE769"; TPlay.ToolTip = timer.Paused ? "繼續" : "暫停";
         SFocus.Text = $"今天專注 {Mins(stats.Focus(1))}\n這七天 {Mins(stats.Focus(7))}"; SFocusBars.Set(stats.FocusDays(), Tint(Paint.Red));
         TDial.Set(on ? 100 * timer.Remaining / timer.Total : 0, on ? Clock(timer.Remaining) : "0:00", Tint(Paint.Red));

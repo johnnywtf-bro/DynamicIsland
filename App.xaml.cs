@@ -16,6 +16,7 @@ public partial class App : Application
         if (e.Args is ["--selftest", var blocked] && !Environment.ProcessPath!.Contains("DynamicIsland-build")) { File.WriteAllText(blocked, "只能在編譯資料夾裡測，才不會動到使用者的設定檔"); Shutdown(9); return; }
         if (e.Args is ["--selftest", var report]) { Shutdown(SelfTest.Run(report)); return; }
 
+        if (e.Args is ["--selftest-record", var rec]) { Shutdown(SelfTest.RunRecord(rec)); return; }
         if (e.Args is ["--selftest-online", var on]) { Shutdown(SelfTest.RunOnline(on)); return; }
         if (e.Args is ["--selftest-ai", var ans]) { Shutdown(SelfTest.RunAi(ans)); return; }
 
@@ -45,7 +46,7 @@ public partial class App : Application
         var cfg = Settings.Load(); if (Settings.ReadOnly) cfg = new();
         win = new IslandWindow(cfg, stop.Token);
         tray = new Tray(cfg, win, Quit);
-        win.Show();
+        win.Show(); SessionEnding += (_, _) => win.CleanUp(); // 關機、登出前把設定、紀錄和錄到一半的影片存好
         if (!Settings.ReadOnly) { Listen("DynamicIsland.open", () => win.Open(null)); Listen("DynamicIsland.quit", Quit); }
         if (e.Args is ["--shots", var dir]) _ = win.TakeShots(dir).ContinueWith(_ => Dispatcher.Invoke(Quit));
     }
