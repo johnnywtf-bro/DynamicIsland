@@ -35,7 +35,7 @@ public sealed class AiService : IDisposable
         if (await Alive()) return;
         var exe = new[] { Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ProgramFiles }
             .SelectMany(f => new[] { Path.Combine(Environment.GetFolderPath(f), @"Programs\Ollama\ollama.exe"), Path.Combine(Environment.GetFolderPath(f), @"Ollama\ollama.exe") }).FirstOrDefault(f => !Settings.Bare && File.Exists(f))
-            ?? throw new InvalidOperationException("這台電腦沒有裝 Ollama，到 ollama.com 免費下載後就能用；電腦跑不動的話，可以到「設定 › AI」改用線上服務。");
+            ?? throw new InvalidOperationException("這台電腦沒有裝 Ollama，到 ollama.com 免費下載後就能用；電腦跑不動的話，可以到「設定 › 工具 › AI」改用線上服務。");
         server = Process.Start(new ProcessStartInfo(exe, "serve") { CreateNoWindow = true, UseShellExecute = false });
         for (int i = 0; i < 40; i++) { await Task.Delay(300); if (await Alive()) return; }
         throw new InvalidOperationException("Ollama 叫不起來。");
@@ -65,7 +65,7 @@ public sealed class AiService : IDisposable
     // ───────── 線上服務 ─────────
     public static string Lock(string key) => key == "" ? "" : Convert.ToBase64String(System.Security.Cryptography.ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(key), null, System.Security.Cryptography.DataProtectionScope.CurrentUser));
     public static string Unlock(string s) { try { return s == "" ? "" : System.Text.Encoding.UTF8.GetString(System.Security.Cryptography.ProtectedData.Unprotect(Convert.FromBase64String(s), null, System.Security.Cryptography.DataProtectionScope.CurrentUser)); } catch { return ""; } }
-    static string Why(int code) => code switch { 401 or 403 => "線上服務不接受這把金鑰，到「設定 › AI」檢查一下", 402 => "線上服務的額度用完了", 404 => "線上服務的網址或模型名稱不對", 429 => "問太快或額度用完了，等一下再試", _ => $"線上服務回報錯誤（{code}）" };
+    static string Why(int code) => code switch { 401 or 403 => "線上服務不接受這把金鑰，到「設定 › 工具 › AI」檢查一下", 402 => "線上服務的額度用完了", 404 => "線上服務的網址或模型名稱不對", 429 => "問太快或額度用完了，等一下再試", _ => $"線上服務回報錯誤（{code}）" };
 
     HttpRequestMessage Online(HttpMethod how, string path)
     {
@@ -77,7 +77,7 @@ public sealed class AiService : IDisposable
 
     async IAsyncEnumerable<string> AskOnline(List<object> msgs, [EnumeratorCancellation] CancellationToken ct)
     {
-        if (cfg.OnlineModel == "") throw new InvalidOperationException("還沒選線上模型，到「設定 › AI」選一個");
+        if (cfg.OnlineModel == "") throw new InvalidOperationException("還沒選線上模型，到「設定 › 工具 › AI」選一個");
         using var req = Online(HttpMethod.Post, "/chat/completions"); req.Content = JsonContent.Create(new { model = cfg.OnlineModel, messages = msgs, stream = true });
         using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct); if (!res.IsSuccessStatusCode) throw new InvalidOperationException(Why((int)res.StatusCode));
         using var rd = new StreamReader(await res.Content.ReadAsStreamAsync(ct));

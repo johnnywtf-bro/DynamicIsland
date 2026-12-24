@@ -146,7 +146,7 @@ public sealed partial class SettingsWindow
             Note("用「｜」分段：第一段是粗體，後面的靠右、顏色比較淡。這台電腦量不到的那一段會自動藏起來。也可以打自己的話和表情符號（表情符號是單色的）。");
         }
         var icons = new StackPanel { Orientation = Orientation.Horizontal }; foreach (var (g, n) in new[] { ("", "預設"), ("none", "不要圖示"), ("\uE735", "星星"), ("\uEB52", "愛心"), ("\uE945", "閃電"), ("\uE706", "太陽"), ("\uE708", "月亮"), ("\uE8D6", "音符") }.Take(narrow ? 6 : 8)) { bool on = cfg.PillIcon == g; var b = Button(Glyph(g switch { "" => "\uE9D9", "none" => "\uE711", _ => g }, 14, on ? Paint.Cyan : Paint.Dim), () => { cfg.PillIcon = g; Apply(); Go(now); }, on); b.Padding = new(7, 6, 7, 6); b.ToolTip = n; System.Windows.Automation.AutomationProperties.SetName(b, "圖示：" + n); icons.Children.Add(b); } Row("圖示", "", icons);
-        Note("播放音樂、下載、計時或玩遊戲時，膠囊會自動換成那件事。天氣要先在「計時與天氣」填城市。");
+        Note("播放音樂、下載、計時或玩遊戲時，膠囊會自動換成那件事。天氣要先在「工具 › 計時與天氣」填城市。");
         Head("展開方式"); Toggle("滑鼠移上去就展開", "關掉的話要點一下才展開", () => cfg.OpenOnHover, v => cfg.OpenOnHover = v); Slide("移上去多久才展開", 0, 1000, 50, " 毫秒", () => cfg.HoverDelay, v => cfg.HoverDelay = v);
     }
 
@@ -176,11 +176,7 @@ public sealed partial class SettingsWindow
         void Editor(StackPanel p, Step s, StepKind k)
         {
             void Choice((string, string)[] all) { var name = all.FirstOrDefault(a => a.Item1 == s.Value).Item2 ?? "選一個"; var b = Button(new TextBlock { Text = name + "  ▾", MaxWidth = narrow ? 96 : 140, TextTrimming = TextTrimming.CharacterEllipsis }, () => { }, true); System.Windows.Automation.AutomationProperties.SetName(b, k.Name + "：" + name); b.Margin = new(0, 0, 4, 0); p.Children.Add(b);
-                b.Click += (_, _) =>
-                {
-                    var list = new StackPanel(); var drop = new Popup { PlacementTarget = b, Placement = PlacementMode.Bottom, StaysOpen = false, AllowsTransparency = true, Child = new Border { Background = Paint.Page, BorderBrush = Paint.Track, BorderThickness = new(1), CornerRadius = Paint.R(12), Padding = new(5), Margin = new(0, 4, 0, 0), Child = new ScrollViewer { MaxHeight = 240, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list } } };
-                    foreach (var (v, n) in all) { var x = Button(new TextBlock { Text = n, Foreground = v == s.Value ? Paint.Cyan : Paint.Ink }, () => { drop.IsOpen = false; s.Value = v; Changed(); }); x.HorizontalContentAlignment = HorizontalAlignment.Left; list.Children.Add(x); } drop.IsOpen = true;
-                };
+                b.Click += (_, _) => Drop(b, all, s.Value, v => { s.Value = v; Changed(); });
             }
             switch (k.Need)
             {

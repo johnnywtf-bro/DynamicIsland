@@ -19,7 +19,6 @@ public sealed partial class SettingsWindow : Window
     readonly ScrollViewer scroll; readonly Dictionary<string, (string Icon, Action Build)> sections;
     readonly TextBox find; readonly TextBlock findHint; readonly Button clear, pin, up;
     readonly DispatcherTimer save = new() { Interval = TimeSpan.FromMilliseconds(400) }; string now = "";
-    static readonly HashSet<string> GroupEnds = ["頁面", "情境", "AI"]; // 左邊的清單在這幾項後面空一點，分成樣子、通知、功能、系統
 
     public SettingsWindow(Settings s, IslandWindow w)
     {
@@ -29,7 +28,7 @@ public sealed partial class SettingsWindow : Window
         sections = new()
         {
             ["風格"] = ("\uE790", StylePage), ["大小與位置"] = ("\uE7F4", PlacePage), ["膠囊"] = ("\uE7C4", Pill), ["頁面"] = ("\uE8A9", Pages),
-            ["提醒"] = ("\uEA8F", Alerts), ["專注"] = ("\uE7B3", FocusPage), ["情境"] = ("\uE708", ScenePage),
+            ["提醒"] = ("\uEA8F", Alerts), ["自訂提醒"] = ("\uE945", RulePage), ["聲音"] = ("\uE767", SoundPage), ["專注"] = ("\uE7B3", FocusPage), ["情境"] = ("\uE708", ScenePage),
             ["計時與天氣"] = ("\uE916", Daily), ["遊戲"] = ("\uE7FC", Games), ["錄影與搜尋"] = ("\uE7C8", RecordPage), ["捷徑"] = ("\uE71B", Shortcuts), ["按鈕"] = ("\uE945", MacroPage), ["AI"] = ("\uE8BD", AiPage),
             ["快捷鍵"] = ("\uE765", HotkeyPage), ["其他"] = ("\uE712", Other)
         };
@@ -72,18 +71,18 @@ public sealed partial class SettingsWindow : Window
     void Nav(string on)
     {
         nav.Children.Clear();
-        foreach (var (n, (icon, _)) in sections)
+        foreach (var (n, icon, parts) in Groups)
         {
-            bool yes = n == on; var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(Glyph(icon, 15, yes ? Paint.Cyan : Paint.Dim)); if (!tiny) row.Children.Add(new TextBlock { Text = n, Width = 70, Margin = new(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = yes ? Paint.Ink : Paint.Dim, FontWeight = yes ? FontWeights.SemiBold : FontWeights.Normal });
-            var b = Button(row, () => Go(n), yes); b.ToolTip = tiny ? n : null; b.Padding = new(11, 6, 8, 6); System.Windows.Automation.AutomationProperties.SetName(b, n); b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Margin = new(0, 0, 0, GroupEnds.Contains(n) ? 13 : 2); nav.Children.Add(b);
+            bool yes = parts.Contains(on); var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(Glyph(icon, 15, yes ? Paint.Cyan : Paint.Dim)); if (!tiny) row.Children.Add(new TextBlock { Text = n, Width = 64, Margin = new(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = yes ? Paint.Ink : Paint.Dim, FontWeight = yes ? FontWeights.SemiBold : FontWeights.Normal });
+            var b = Button(row, () => Go(lastPart.GetValueOrDefault(n, parts[0])), yes); b.ToolTip = tiny ? n : string.Join("、", parts.Select(PartName)); b.Padding = new(11, 8, 8, 8); System.Windows.Automation.AutomationProperties.SetName(b, n); b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Margin = new(0, 0, 0, 4); nav.Children.Add(b);
         }
     }
 
     public void Go(string name)
     {
         bool same = now == name && !shownResults; var at = scroll.VerticalOffset; now = name; shownResults = false; index = null; going = true; find.Clear(); going = false; Nav(name); Pin(); page.Children.Clear(); spots.Clear(); head = "";
-        var title = new TextBlock { Text = name, FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new(2, 0, 0, 10) }; page.Children.Add(title); spots.Add(new(name, "", name, "", title));
+        var title = new TextBlock { Text = GroupOf(name).Name, FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new(2, 0, 0, 10) }; page.Children.Add(title); spots.Add(new(name, "", name, "", title)); Parts(name); top = page.Children.Count;
         sections[name].Build(); if (same) scroll.ScrollToVerticalOffset(at); else scroll.ScrollToTop();
     }
 
@@ -96,15 +95,15 @@ public sealed partial class SettingsWindow : Window
     [
         ("透明 半透明", "不透明度"), ("主題 配色 顏色 背景", "底色"), ("主題 配色 顏色", "重點色"), ("縮放 放大 縮小 字太小 尺寸", "大小"), ("拖動 移動 固定", "鎖定位置"), ("置中 移動", "左右位置"), ("動畫 特效 果凍 q彈", "彈跳程度"), ("主題 外觀 配色 樣式 theme skin", "風格"), ("毛玻璃 透明 霓虹 淺色 深色 粉彩", "現成的風格"), ("背景 桌布 照片", "底圖"), ("背景 照片", "圖片"), ("字體 font", "字型"), ("陰影 光暈 霓虹", "外圍大小"), ("巨集 自動化 一鍵 macro", "按鈕"), ("自訂文字 格式", "膠囊文字"), ("高度 上面 距離", "離螢幕上緣"),
         ("延遲 速度 太敏感", "移上去多久才展開"), ("hover 自動展開", "滑鼠移上去就展開"), ("排序 順序 隱藏 分頁", "上方圖示"), ("靜音 封鎖 不要通知", "不要跳出來的程式"), ("溫度 過熱 顯卡 gpu", "顯示卡超過幾度"), ("電池 沒電", "電量低於多少"), ("剪貼簿 clipboard", "複製後跳出按鈕"),
-        ("番茄鐘 pomodoro", "計時器"), ("聲音 音效 鈴聲", "時間到時發出聲音"), ("地點 縣市 氣溫", "城市"), ("勿擾 dnd", "Windows 自己的彈出通知"), ("熱鍵 hotkey 鍵盤 組合鍵", "快捷鍵"), ("資料夾 儲存位置 路徑", "存在哪裡"), ("瀏覽器 搜尋引擎", "快速搜尋"), ("語音 朗讀", "把回答唸出來"), ("ocr 辨識", "截圖抓文字"),
+        ("番茄鐘 pomodoro", "計時器"), ("音效 鈴聲 鈴 吵 ringtone", "聲音"), ("鈴聲 音效", "計時結束的聲音"), ("規則 條件 警報 通知我 監控", "自訂提醒"), ("mp3 鈴聲 自訂聲音", "自己的音效"), ("地點 縣市 氣溫", "城市"), ("勿擾 dnd", "Windows 自己的彈出通知"), ("熱鍵 hotkey 鍵盤 組合鍵", "快捷鍵"), ("資料夾 儲存位置 路徑", "存在哪裡"), ("瀏覽器 搜尋引擎", "快速搜尋"), ("語音 朗讀", "把回答唸出來"), ("ocr 辨識", "截圖抓文字"),
         ("自動啟動 startup 開機", "開機自動啟動"), ("reset 重設 還原", "恢復預設值"), ("教學 說明 怎麼用", "新手教學"), ("ip 延遲", "Ping 哪裡"), ("ollama chatgpt openai 人工智慧", "用哪種 AI"), ("api key 密碼", "金鑰")
     ];
     /// 把每一頁在背後排一次，記下有哪些項目。頁面怎麼寫就搜得到什麼，不用另外維護一份清單。
     List<Spot> Index()
     {
-        var keep = (page, spots, head); indexing = true; var all = new List<Spot>();
+        var keep = (page, spots, head, top); top = 0; indexing = true; var all = new List<Spot>();
         try { foreach (var (n, (_, build)) in sections) { (page, spots, head) = (new(), [], ""); build(); all.Add(new(n, "", n, "", null)); all.AddRange(spots.Select(x => x with { Section = n, At = null })); } return all; }
-        finally { (page, spots, head) = keep; indexing = false; }
+        finally { (page, spots, head, top) = keep; indexing = false; }
     }
     void Results()
     {
@@ -122,7 +121,7 @@ public sealed partial class SettingsWindow : Window
         {
             var name = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis }; var hit = words.FirstOrDefault(w => Has(s.Label, w)); int at = hit == null ? -1 : s.Label.IndexOf(hit, StringComparison.CurrentCultureIgnoreCase);
             if (at < 0) name.Text = s.Label; else { name.Inlines.Add(s.Label[..at]); name.Inlines.Add(new System.Windows.Documents.Run(s.Label.Substring(at, hit!.Length)) { Foreground = Paint.Cyan, FontWeight = FontWeights.SemiBold }); name.Inlines.Add(s.Label[(at + hit.Length)..]); }
-            var t = new StackPanel(); t.Children.Add(name); var where = s.Label == s.Section ? "整頁" : s.Head == "" || s.Head == s.Label || s.Head == s.Section ? s.Section : $"{s.Section} › {s.Head}"; t.Children.Add(new TextBlock { Text = where, FontSize = 11.5, Foreground = Paint.Dim, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new(0, 1, 0, 0) });
+            var t = new StackPanel(); t.Children.Add(name); var where = s.Label == s.Section ? PathOf(s.Section) : s.Head == "" || s.Head == s.Label || s.Head == s.Section ? PathOf(s.Section) : $"{PathOf(s.Section)} › {s.Head}"; t.Children.Add(new TextBlock { Text = where, FontSize = 11.5, Foreground = Paint.Dim, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new(0, 1, 0, 0) });
             var p = new DockPanel(); var i = Glyph(sections[s.Section].Icon, 15, Paint.Dim); i.Margin = new(0, 0, 12, 0); p.Children.Add(i); var go = Glyph("\uE76C", 11, Paint.Dim); DockPanel.SetDock(go, Dock.Right); p.Children.Add(go); p.Children.Add(t);
             var b = Button(p, () => Jump(s)); b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Padding = new(14, 7, 12, 7); System.Windows.Automation.AutomationProperties.SetName(b, s.Label); list.Children.Add(b);
         }
@@ -210,7 +209,7 @@ public sealed partial class SettingsWindow : Window
         Head("計時器");
         Slide("番茄鐘", 5, 90, 5, " 分", () => cfg.FocusMinutes, v => cfg.FocusMinutes = v);
         Slide("休息", 1, 30, 1, " 分", () => cfg.BreakMinutes, v => cfg.BreakMinutes = v);
-        Toggle("時間到時發出聲音", "", () => cfg.TimerSound, v => cfg.TimerSound = v);
+        Row("計時結束的聲音", "其他提醒的在「提醒 › 聲音」", KindPick("Timer"));
         Head("天氣", "資料來自免費的 Open-Meteo，只會送出城市名稱和座標。留白就不連線");
         Input("城市", "例如：臺北市", () => cfg.City, async v => { cfg.City = v; Apply(); await Task.Run(island.WeatherInfo.Update); island.ApplySettings(); if (now == "計時與天氣") Go(now); });
         if (cfg.City.Trim() != "") Note(island.WeatherInfo.Now is { } w ? $"目前：{w.Place} {w.Text} {w.Temp:0}°" : island.WeatherInfo.Status != "" ? island.WeatherInfo.Status : "讀取中…");
@@ -324,7 +323,7 @@ public sealed partial class SettingsWindow : Window
         Toggle("記錄剪貼簿", "只放在記憶體，關掉程式就清空；釘選的會存檔", () => cfg.WatchClipboard, v => cfg.WatchClipboard = v);
         Toggle("檔案拖出去後從暫存區移除", "只是從清單拿掉，原本的檔案不會動", () => cfg.ShelfAutoRemove, v => cfg.ShelfAutoRemove = v);
         Head("網路"); Input("Ping 哪裡", "1.1.1.1", () => cfg.PingHost, v => { cfg.PingHost = v == "" ? "1.1.1.1" : v; Apply(); });
-        Head("重新開始"); Row("新手教學", "", Button(Text("再看一次"), island.StartGuide, true)); Row("恢復預設值", "待辦、提醒、捷徑、情境、暫存區和釘選會留著", Button(Text("恢復"), () => { if (MessageBox.Show(this, "要把所有設定恢復成預設值嗎？\n待辦、提醒、捷徑、情境、暫存區和釘選會留著。", "動態島", MessageBoxButton.OKCancel) == MessageBoxResult.OK) { cfg.Reset(); island.FillMacros(); island.BindHotkey(); island.VoiceIcon(); Apply(); Go(now); } }, true));
+        Head("重新開始"); Row("新手教學", "", Button(Text("再看一次"), island.StartGuide, true)); Row("恢復預設值", "待辦、提醒、捷徑、情境、按鈕、自訂提醒和自己存的風格會留著", Button(Text("恢復"), () => { if (MessageBox.Show(this, "要把所有設定恢復成預設值嗎？\n待辦、提醒、捷徑、情境、按鈕、自訂提醒和自己存的風格會留著。", "動態島", MessageBoxButton.OKCancel) == MessageBoxResult.OK) { cfg.Reset(); island.FillMacros(); island.BindHotkey(); island.VoiceIcon(); Apply(); Go(now); } }, true));
     }
 
     // ───────── 零件 ─────────
@@ -339,8 +338,8 @@ public sealed partial class SettingsWindow : Window
 
     void Head(string s, string hint = "")
     {
-        head = s; if (s == now && page.Children.Count == 1) { var only = Note(hint); only.Margin = new(2, -4, 0, 10); spots.Add(new(now, s, s, hint, only)); return; } // 和頁名一樣就不用再寫一次
-        var t = new TextBlock { Text = s, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new(2, page.Children.Count <= 1 ? 0 : 16, 0, hint == "" ? 8 : 2) }; page.Children.Add(t); spots.Add(new(now, s, s, hint, t));
+        head = s; if (s == now && top > 0 && page.Children.Count == top) { var only = Note(hint); only.Margin = new(2, -4, 0, 10); spots.Add(new(now, s, s, hint, only)); return; } // 和頁名一樣就不用再寫一次
+        var t = new TextBlock { Text = s, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new(2, page.Children.Count <= Math.Max(1, top) ? 0 : 16, 0, hint == "" ? 8 : 2) }; page.Children.Add(t); spots.Add(new(now, s, s, hint, t));
         if (hint != "") { var n = Note(hint); n.Margin = new(2, 0, 0, 8); }
     }
     TextBlock Note(string s) { var t = new TextBlock { Text = s, FontSize = 12, Foreground = Paint.Dim, TextWrapping = TextWrapping.Wrap, Margin = new(2, 4, 0, 4) }; page.Children.Add(t); return t; }
@@ -420,7 +419,7 @@ public sealed partial class SettingsWindow : Window
             throw new InvalidOperationException("找不到 " + name);
         }
         void Press(string name) => Find<Button>(name).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Go("風格"); Press("綠"); Check("換重點色", cfg.Accent == "#32D74B"); Go("大小與位置"); var sw = Find<CheckBox>("鎖定位置"); sw.IsChecked = true; Check("開關", cfg.LockPosition); sw.IsChecked = false; Go("風格"); UpdateLayout();
+        Go("風格"); Press("綠"); Check("換重點色", cfg.Accent == "#32D74B"); Check("每一頁都有分組", sections.Keys.OrderBy(x => x).SequenceEqual(Groups.SelectMany(g => g.Parts).OrderBy(x => x))); Go("大小與位置"); var sw = Find<CheckBox>("鎖定位置"); sw.IsChecked = true; Check("開關", cfg.LockPosition); sw.IsChecked = false; Go("風格"); UpdateLayout();
         var q2 = new Queue<DependencyObject>([page]); SlideBar? bar = null; while (bar == null && q2.TryDequeue(out var d)) { bar = d as SlideBar; for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) q2.Enqueue(VisualTreeHelper.GetChild(d, i)); }
         bar!.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(this)!, 0, Key.Left) { RoutedEvent = KeyDownEvent }); Check("拉桿", cfg.Opacity == 95);
         // 風格頁
@@ -432,10 +431,13 @@ public sealed partial class SettingsWindow : Window
         Go("遊戲"); Press("照常顯示"); Check("全螢幕模式", cfg.InGame == FullscreenMode.Keep);
         // 搜尋、置頂、回到最上面
         find.Text = "透明"; Check("搜尋找得到", found.Any(x => x.Label == "不透明度")); find.Text = "熱鍵"; Check("別種說法也找得到", found.Any(x => x.Section == "快捷鍵")); find.Text = "夕陽"; Check("按鈕上的字找得到", found.Any(x => x.Section == "風格" && x.Label == "夕陽")); find.Text = "zzzz"; Check("找不到有說明", found.Count == 0 && page.Children.Count == 2);
-        var time = System.Diagnostics.Stopwatch.StartNew(); index = null; find.Text = "恢復"; o.Add($"{(time.ElapsedMilliseconds < 150 ? "通過" : "失敗")} 搜尋不會卡 {time.ElapsedMilliseconds}ms"); var target = found.First(x => x.Label == "恢復預設值"); Jump(target); await Task.Delay(100); Check("跳到那一頁", now == "其他" && find.Text == "" && !shownResults);
+        var time = System.Diagnostics.Stopwatch.StartNew(); index = null; find.Text = "恢復"; o.Add($"{(time.ElapsedMilliseconds < 150 ? "通過" : "失敗")} 搜尋不會卡 {time.ElapsedMilliseconds}ms"); Check("搜尋寫出在哪一組", PathOf("快捷鍵") == "快速操作 › 快捷鍵" && PathOf("其他") == "其他"); var target = found.First(x => x.Label == "恢復預設值"); Jump(target); await Task.Delay(100); Check("跳到那一頁", now == "其他" && find.Text == "" && !shownResults);
         int lost = 0; foreach (var x in Index()) { Jump(x); if (spots.All(y => y.Label != x.Label || y.Head != x.Head || y.At == null || !page.IsAncestorOf(y.At))) { lost++; o.Add("資訊 跳不到 " + x.Section + " " + x.Label); } } Check("每一項都跳得到", lost == 0);
         Go("提醒"); UpdateLayout(); scroll.ScrollToVerticalOffset(9999); for (int i = 0; i < 40 && !up.IsVisible; i++) await Task.Delay(25); Check("捲下去出現回到最上面", up.IsVisible); up.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); for (int i = 0; i < 40 && up.IsVisible; i++) await Task.Delay(25); Check("回到最上面", scroll.VerticalOffset == 0 && !up.IsVisible);
         pin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Check("置頂", Topmost && cfg.SettingsOnTop); pin.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Check("取消置頂", !Topmost && !cfg.SettingsOnTop);
+        // 分組、自訂提醒、聲音
+        Go("聲音"); Press("分頁：專注"); Check("上面的標籤換頁", now == "專注"); nav.Children.OfType<Button>().First(b => System.Windows.Automation.AutomationProperties.GetName(b) == "版面").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Check("左邊換組", GroupOf(now).Name == "版面"); nav.Children.OfType<Button>().First(b => System.Windows.Automation.AutomationProperties.GetName(b) == "提醒").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Check("回到那組上次看的", now == "專注");
+        Go("自訂提醒"); Press("記憶體太滿"); Check("加一條", cfg.Rules.Count == 1 && cfg.Rules[0].Limit == 90 && ruleOpen == cfg.Rules[0].Id); Find<CheckBox>("記憶體超過 90%").IsChecked = false; Check("關掉一條", !cfg.Rules[0].On); Press("程式關掉時"); Check("沒填完會說", cfg.Rules.Count == 2 && !cfg.Rules[1].Ready); Press("刪除這一條"); Check("刪一條", cfg.Rules.Count == 1); cfg.Rules = [];
         Go("頁面"); Press("捷徑往上"); Check("控制頁換順序", cfg.ControlOrder.IndexOf("Short") == 4 && cfg.ControlOrder.Count == 6); Press("排回原本的樣子"); Check("控制頁排回來", cfg.ControlOrder.Count == 0 && cfg.ControlHidden.Count == 0);
         cfg.TabOrder = [Tab.Ai]; cfg.HiddenTabs = [Tab.Music, Tab.System]; Apply(); island.Open(null); Check("頁面順序", island.AllGroups()[0].Name == "AI" && island.ShownTabs == 8);
         cfg.Scale = 130; Apply(); await Task.Delay(600); Check("放大", Math.Abs(island.Width - 754) < 1); cfg.Scale = 100; Apply();
@@ -457,12 +459,12 @@ public sealed partial class SettingsWindow : Window
         {
             int i = 0; foreach (var n in sections.Keys) { Go(n); await Task.Delay(250); Shot($"set-{i++}"); }
             find.Text = "顏色"; await Task.Delay(150); Shot("set-find"); find.Text = "沒這個"; await Task.Delay(100); Shot("set-none"); Go("提醒"); scroll.ScrollToVerticalOffset(200); await Task.Delay(150); Shot("set-up");
-            cfg.PillCustom = true; Go("膠囊"); await Task.Delay(150); Shot("set-pill"); cfg.PillCustom = false; cfg.Macros = [new() { Name = "開始讀書", Icon = "\uE7BE", Steps = [new() { Do = Services.Act.Open, Value = @"C:\Users\Public\Documents" }, new() { Do = Services.Act.Volume, Value = "20" }, new() { Do = Services.Act.Scene, Value = "class" }, new() { Do = Services.Act.Lock }] }, new() { Name = "休息" }]; Go("按鈕"); await Task.Delay(150); Shot("set-macro"); cfg.Macros = [];
+            cfg.PillCustom = true; Go("膠囊"); await Task.Delay(150); Shot("set-pill"); cfg.PillCustom = false; cfg.Macros = [new() { Name = "開始讀書", Icon = "\uE7BE", Steps = [new() { Do = Services.Act.Open, Value = @"C:\Users\Public\Documents" }, new() { Do = Services.Act.Volume, Value = "20" }, new() { Do = Services.Act.Scene, Value = "class" }, new() { Do = Services.Act.Lock }] }, new() { Name = "休息" }]; Go("按鈕"); await Task.Delay(150); Shot("set-macro"); cfg.Macros = []; cfg.Rules = [new() { When = Services.When.Ram, Value = "90" }, new() { When = Services.When.AppEnd, Value = "blender", Say = "算圖好了", Sound = "game" }, new() { When = Services.When.Notice, Value = "媽媽" }, new() { When = Services.When.AppStart }]; ruleOpen = cfg.Rules[1].Id; Go("自訂提醒"); await Task.Delay(150); Shot("set-rules"); ruleOpen = cfg.Rules[0].Id; Go("自訂提醒"); await Task.Delay(100); Shot("set-rules2"); cfg.Rules = []; ruleOpen = "";
             fontOpen = true; Go("風格"); for (int k = 0; k < 60 && fonts == null; k++) await Task.Delay(50); scroll.ScrollToVerticalOffset(560); await Task.Delay(200); Shot("set-style2"); scroll.ScrollToVerticalOffset(1130); await Task.Delay(400); Shot("set-style3"); scroll.ScrollToEnd(); await Task.Delay(200); Shot("set-style4"); fontOpen = false;
             double w = Width; Width = 400; await Task.Delay(200); Go("風格"); await Task.Delay(100); Shot("set-tiny"); Width = 760; await Task.Delay(200); Shot("set-wide"); Width = w; await Task.Delay(100);
         }
-        if (Environment.GetEnvironmentVariable("DI_PART") == "pics") return; if (Environment.GetEnvironmentVariable("DI_PART") == "set") { string only; try { only = await Poke() + "\n" + await island.PokeControl() + "\n" + await island.PokeStyle(dir); } catch (Exception e) { only = "失敗 " + e; } File.WriteAllText(Path.Combine(dir, "poke.txt"), only + "\n"); return; }
-        string r; try { r = await Poke() + "\n" + await island.Poke() + "\n" + await island.PokePlus() + "\n" + await island.PokeFiles() + "\n" + await island.PokeLink() + "\n" + await island.PokeScene() + "\n" + await island.PokeControl() + "\n" + await island.PokeStyle(dir) + "\n" + await island.PokePin(dir); } catch (Exception e) { r = "失敗 " + e; }
+        if (Environment.GetEnvironmentVariable("DI_PART") == "pics") return; if (Environment.GetEnvironmentVariable("DI_PART") == "set") { string only; try { only = await Poke() + "\n" + await island.PokeControl() + "\n" + await island.PokeRules() + "\n" + await island.PokeStyle(dir); } catch (Exception e) { only = "失敗 " + e; } File.WriteAllText(Path.Combine(dir, "poke.txt"), only + "\n"); return; }
+        string r; try { r = await Poke() + "\n" + await island.Poke() + "\n" + await island.PokePlus() + "\n" + await island.PokeFiles() + "\n" + await island.PokeLink() + "\n" + await island.PokeScene() + "\n" + await island.PokeControl() + "\n" + await island.PokeRules() + "\n" + await island.PokeStyle(dir) + "\n" + await island.PokePin(dir); } catch (Exception e) { r = "失敗 " + e; }
         File.WriteAllText(Path.Combine(dir, "poke.txt"), r + "\n");
     }
 }

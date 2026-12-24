@@ -27,7 +27,7 @@ public partial class IslandWindow
         NClear.Click += (_, _) => { net.Clear(); FillNet(); Refit(); };
         net.Changed += (o, down) => Dispatcher.BeginInvoke(() =>
         {
-            if (cfg.PopNetwork) Push(down ? new("\uE774", o.Cause == Health.Server ? $"{o.Host} 沒有回應" : "網路斷線了", NetLog.Why(o), Paint.Red, 5, false, Tab.Net) : new("\uE774", o.Cause == Health.Server ? $"{o.Host} 恢復了" : "網路恢復了", "中斷了 " + Long(o.Length), Paint.Green, cfg.PopSeconds, false, Tab.Net));
+            if (cfg.PopNetwork) Push(down ? new("\uE774", o.Cause == Health.Server ? $"{o.Host} 沒有回應" : "網路斷線了", NetLog.Why(o), Paint.Red, 5, false, Tab.Net, Sound: SoundOf("Net")) : new("\uE774", o.Cause == Health.Server ? $"{o.Host} 恢復了" : "網路恢復了", "中斷了 " + Long(o.Length), Paint.Green, cfg.PopSeconds, false, Tab.Net, Sound: SoundOf("Net")));
             if (tab == Tab.Net) { FillNet(); Refit(); }
         });
 
@@ -193,9 +193,8 @@ public partial class IslandWindow
     void StartTimer(string name, double minutes) { held = drift = 0; nagAt = default; excused.Clear(); timer.Start(name, TimeSpan.FromMinutes(minutes)); RefreshTimer(); Refit(); }
     void TimerDone()
     {
-        if (cfg.TimerSound) System.Media.SystemSounds.Exclamation.Play();
-        if (timer.Label != Pomodoro) { Push(new("\uE916", "時間到！", timer.Label + " 結束了", Paint.Green, 8, true, Tab.Timer)); return; }
-        Push(new("\uE916", "專注完成！", held > 0 ? $"剛才先收著 {held} 則通知" : "辛苦了，起來動一動", Paint.Green, 12, true, held > 0 ? Tab.Notice : Tab.Timer, $"休息 {cfg.BreakMinutes:0} 分", () => StartTimer("休息", cfg.BreakMinutes)));
+        if (timer.Label != Pomodoro) { Push(new("\uE916", "時間到！", timer.Label + " 結束了", Paint.Green, 8, true, Tab.Timer, Sound: SoundOf("Timer"))); return; }
+        Push(new("\uE916", "專注完成！", held > 0 ? $"剛才先收著 {held} 則通知" : "辛苦了，起來動一動", Paint.Green, 12, true, held > 0 ? Tab.Notice : Tab.Timer, $"休息 {cfg.BreakMinutes:0} 分", () => StartTimer("休息", cfg.BreakMinutes), Sound: SoundOf("Timer")));
     }
     /// 連續六秒都在看會分心的東西才提醒，三分鐘內不重複。
     void Nag()
@@ -321,7 +320,7 @@ public partial class IslandWindow
         StartGuide(); Open(Tab.Ai); Check("教學中按快捷鍵就離開教學", guide < 0 && tab == Tab.Ai);
         // 專注模式
         keepUntil = default; Settle(); cfg.FocusMode = true; StartTimer(Pomodoro, 25); Push(new("", "a", "b", Paint.Yellow, 3, false, Tab.Notice)); Check("專注時收起一般通知", pop == null && held == 1); NagAbout("YouTube"); Check("分心時會提醒", look == Look.Banner && BAct.Visibility == Visibility.Visible); Press(BAct); Check("按「正事要用」就不再提醒", excused.Contains("YouTube") && look == Look.Compact);
-        cfg.TimerSound = false; TimerDone(); Check("專注完成說有幾則通知", BText.Text.Contains("1 則")); Press(BAct); Check("接著休息", timer.Label == "休息" && timer.Active); timer.Stop();
+        TimerDone(); Check("專注完成說有幾則通知", BText.Text.Contains("1 則")); Press(BAct); Check("接著休息", timer.Label == "休息" && timer.Active); timer.Stop();
         // 剪貼簿
         pop = null; Settle(); cfg.PopClip = true; OnCopied("https://example.com/x"); Check("複製網址跳出按鈕", look == Look.Banner && (string)BAct.Content == "打開"); popTimer.Stop(); pop = null; Settle(); OnCopied("普通文字"); Check("普通文字不打擾", look == Look.Compact);
         cfg.Pins = []; clips.Items.Clear(); clips.Items.Add(new("常用的一段字", null, DateTime.Now)); clips.Items.Add(new("別的", null, DateTime.Now)); Open(Tab.Clip); KInput.Text = "常用"; Check("搜尋剪貼簿", LClip.Children.Count == 1); KInput.Text = ""; TogglePin("常用的一段字"); clips.Clear(); FillClips(); Check("清除後釘選還在", cfg.Pins.Count == 1 && LClip.Children.Count == 1);

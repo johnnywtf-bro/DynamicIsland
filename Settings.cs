@@ -40,7 +40,9 @@ public sealed class Settings : Services.IslandStyle
     // 計時器、天氣、待辦、捷徑
     public double FocusMinutes { get; set; } = 25;
     public double BreakMinutes { get; set; } = 5;
-    public bool TimerSound { get; set; } = true;
+    public Dictionary<string, string> Sounds { get; set; } = new() { ["Timer"] = "win", ["Remind"] = "win" }; // 每種提醒的聲音，名稱見 Services/Sounds.cs
+    public double SoundVolume { get; set; } = 70;
+    public List<Services.Rule> Rules { get; set; } = [];                // 自訂提醒
     public string City { get; set; } = "";
     public List<Todo> Todos { get; set; } = [];
     public List<Shortcut> Shortcuts { get; set; } = [];
@@ -126,7 +128,7 @@ public sealed class Settings : Services.IslandStyle
     {
         var dir = PickDir(Path.GetDirectoryName(Environment.ProcessPath)!);
         FilePath = Path.Combine(dir, "settings.json");
-        try { if (File.Exists(FilePath)) { var raw = File.ReadAllText(FilePath); var s = JsonSerializer.Deserialize<Settings>(raw, Json) ?? new(); if (!raw.Contains("\"Welcomed\"")) s.Welcomed = true; if (!raw.Contains("\"Bounce\"") && System.Text.RegularExpressions.Regex.IsMatch(raw, "\"Bouncy\"\\s*:\\s*false")) s.Bounce = 0; s.Clean(); s.Styles ??= []; s.ControlOrder ??= []; s.ControlHidden ??= []; s.PillText ??= ""; s.PillIcon ??= ""; s.Macros ??= []; foreach (var m in s.Macros) { m.Steps ??= []; m.Name ??= ""; foreach (var x in m.Steps) x.Value ??= ""; } foreach (var x in s.Styles) x.Clean(); return s; } } // 舊版就在用的人不用再看教學
+        try { if (File.Exists(FilePath)) { var raw = File.ReadAllText(FilePath); var s = JsonSerializer.Deserialize<Settings>(raw, Json) ?? new(); if (!raw.Contains("\"Welcomed\"")) s.Welcomed = true; if (!raw.Contains("\"Bounce\"") && System.Text.RegularExpressions.Regex.IsMatch(raw, "\"Bouncy\"\\s*:\\s*false")) s.Bounce = 0; s.Clean(); s.Styles ??= []; s.ControlOrder ??= []; s.ControlHidden ??= []; if (s.Sounds == null || !raw.Contains("\"Sounds\"") && System.Text.RegularExpressions.Regex.IsMatch(raw, "\"TimerSound\"\\s*:\\s*false")) s.Sounds = new(); s.Rules ??= []; s.Rules.RemoveAll(r => r == null || !Enum.IsDefined(r.When)); foreach (var r in s.Rules) { r.Value ??= ""; r.Say ??= ""; r.Sound ??= ""; } s.PillText ??= ""; s.PillIcon ??= ""; s.Macros ??= []; foreach (var m in s.Macros) { m.Steps ??= []; m.Name ??= ""; foreach (var x in m.Steps) x.Value ??= ""; } foreach (var x in s.Styles) x.Clean(); return s; } } // 舊版就在用的人不用再看教學
         catch (Exception e)
         {
             // 檔案改壞了：留一份備份再用預設值，不要直接蓋掉使用者寫的東西
@@ -146,7 +148,7 @@ public sealed class Settings : Services.IslandStyle
     {
         var fresh = new Settings();
         foreach (var p in typeof(Settings).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-            if (p.Name is not (nameof(Todos) or nameof(Shortcuts) or nameof(Reminders) or nameof(Shelf) or nameof(Pins) or nameof(Welcomed) or nameof(Scenes) or nameof(SceneOn) or nameof(Styles) or nameof(Macros) or nameof(RecordFolder) or nameof(OnlineKey) or nameof(OnlineUrl) or nameof(OnlineModel))) p.SetValue(this, p.GetValue(fresh));
+            if (p.Name is not (nameof(Todos) or nameof(Shortcuts) or nameof(Reminders) or nameof(Shelf) or nameof(Pins) or nameof(Welcomed) or nameof(Scenes) or nameof(SceneOn) or nameof(Styles) or nameof(Macros) or nameof(Rules) or nameof(RecordFolder) or nameof(OnlineKey) or nameof(OnlineUrl) or nameof(OnlineModel))) p.SetValue(this, p.GetValue(fresh));
     }
 
     public void Save()

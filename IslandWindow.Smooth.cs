@@ -9,6 +9,7 @@ public partial class IslandWindow
 {
     [System.Runtime.InteropServices.DllImport("kernel32")] static extern uint GetCurrentProcessorNumber();
     [System.Runtime.InteropServices.DllImport("kernel32")] static extern uint GetCurrentThreadId();
+    [System.Runtime.InteropServices.DllImport("kernel32")] static extern IntPtr GetCurrentThread(); [System.Runtime.InteropServices.DllImport("kernel32")] static extern bool QueryThreadCycleTime(IntPtr h, out ulong c); [System.Runtime.InteropServices.DllImport("kernel32")] static extern bool QueryProcessCycleTime(IntPtr h, out ulong c); [System.Runtime.InteropServices.DllImport("kernel32")] static extern IntPtr OpenThread(uint a, bool i, uint id); [System.Runtime.InteropServices.DllImport("kernel32")] static extern int GetThreadDescription(IntPtr h, out IntPtr s);
     [System.Runtime.InteropServices.DllImport("user32")] static extern uint GetGuiResources(IntPtr process, uint kind);
     /// 螢幕上真的看到的，和應該長的樣子差多少（每點平均，0～255）。
     double OffScreen(string save = "")
@@ -46,6 +47,24 @@ public partial class IslandWindow
             await Many("放著不動", 12, async i => await Task.Delay(300)); return;
         }
         if (Environment.GetEnvironmentVariable("DI_SHORT") == "2") { int bad = 0; foreach (var (n, id) in new[] { Tab.Note, Tab.System, Tab.Control, Tab.Shelf, Tab.Today, Tab.Net, Tab.Mixer }.SelectMany(x => new[] { (0, x), (1, x) })) { keepUntil = default; Settle(); await Task.Delay(n == 0 ? 600 : 150); Open(id); keepUntil = DateTime.Now.AddMinutes(1); await Task.Delay(1000); double a = OffScreen(); await Task.Delay(1200); double b = OffScreen(Path.Combine(dir, $"off-{id}-{n}.png")); if (b > 6) bad++; o.Add($"{id} {(n == 0 ? "慢開" : "快開")}　一秒後差 {a:0.0}　兩秒後差 {b:0.0}　still={still.IsEnabled} 寬 {Island.ActualWidth:0} 透明 {Full.Opacity:0.00}"); } o.Add("不一樣的 " + bad); File.WriteAllLines(Path.Combine(dir, "smooth.txt"), o); return; }
+        if (Environment.GetEnvironmentVariable("DI_SHORT") == "5") // 頓一下的那一格在忙什麼：畫面執行緒、其他執行緒各用了多少 CPU，還是在等
+        {
+            var slow = new List<string>(); int n = 0; double hz = 0; ulong Ui() { QueryThreadCycleTime(GetCurrentThread(), out var c); return c; } ulong Whole() { QueryProcessCycleTime(new IntPtr(-1), out var c); return c; }
+            { var c0 = Ui(); var w = Stopwatch.StartNew(); while (w.ElapsedMilliseconds < 60) { } hz = (Ui() - c0) / w.Elapsed.TotalMilliseconds; } double was = -1, from = 0; ulong u = 0, p = 0; int g = 0; string what = ""; TimeSpan seen5 = default; int at = 0; bool open = false; var all = new List<double>(); double work = 0, lots = 0;
+            var hs = new Dictionary<uint, IntPtr>(); using (var me = Process.GetCurrentProcess()) foreach (ProcessThread x in me.Threads) if (OpenThread(0x0840, false, (uint)x.Id) is var h && h != 0) hs[(uint)x.Id] = h; var each = new Dictionary<uint, ulong>(); var sum = new Dictionary<uint, double>(); uint mine = GetCurrentThreadId();
+            string Name(uint id) { if (GetThreadDescription(hs[id], out var s) == 0 && s != 0) { var t = System.Runtime.InteropServices.Marshal.PtrToStringUni(s); if (!string.IsNullOrEmpty(t)) return $"{id}:{t}"; } return id.ToString(); }
+            string Busy() { var l = new List<(double, uint)>(); foreach (var (id, h) in hs) { if (id == mine) continue; QueryThreadCycleTime(h, out var c); double m = each.TryGetValue(id, out var b) && c > b ? (c - b) / hz : 0; each[id] = c; if (m > 0) sum[id] = sum.GetValueOrDefault(id) + m; if (m > 2) l.Add((m, id)); } return string.Join(" ", l.OrderByDescending(x => x.Item1).Take(3).Select(x => $"[{Name(x.Item2)} {x.Item1:0.0}]")); }
+            CompositionTarget.Rendering += (_, e) =>
+            {
+                if (what == "") return; var t = ((RenderingEventArgs)e).RenderingTime; if (t == seen5) return; seen5 = t; double now = sw.Elapsed.TotalMilliseconds; var (u1, p1, g1) = (Ui(), Whole(), GC.CollectionCount(0)); at++; var busy = Busy(); bool moving = now - from < (open ? 340 : 250);
+                if (was >= 0) { if (moving) n++; double d = now - was; if (moving && what[0] != '暖') { all.Add(d); work += (p1 - p > 1e12 ? 0 : p1 - p - (u1 - u)) / hz; lots += (u1 - u) / hz; } if (moving && d > 18) slow.Add($"{what,-12} 第 {at,2} 格 在 {was - from,4:0}ms　長 {d,5:0.0}　畫面執行緒忙 {(u1 - u) / hz,5:0.0}　其他執行緒忙 {(p1 - p - (u1 - u)) / hz,5:0.0}　回收 {g1 - g}　{busy}"); } (was, u, p, g) = (now, u1, p1, g1);
+            };
+            for (int k = 0; k < 13; k++) foreach (var id in new[] { Tab.System, Tab.Control, Tab.Shelf, Tab.Today })
+            {
+                was = -1; at = 0; from = sw.Elapsed.TotalMilliseconds; open = true; what = (k == 0 ? "暖身 " : "開 ") + id; Open(id); double sync = sw.Elapsed.TotalMilliseconds - from; if (sync > 12) slow.Add($"{what,-12} 展開那一下 {sync:0.0}ms"); await Task.Delay(450); keepUntil = default; was = -1; at = 0; from = sw.Elapsed.TotalMilliseconds; open = false; what = (k == 0 ? "暖身 " : "收 ") + id; Settle(); await Task.Delay(400); what = "";
+            }
+            o.Add($"總格數 {n}，超過 18ms 的 {slow.Count(s => !s.StartsWith("暖身"))}（不含第一輪）"); o.AddRange(slow); all.Sort(); o.Insert(0, $"平均 {all.Average():0.0}　最慢一成 {all[all.Count * 9 / 10]:0.0}　最慢百分之二 {all[all.Count * 98 / 100]:0.0}　最慢 {all[^1]:0.0}　超過 18ms {all.Count(x => x > 18)}/{all.Count}　每格忙：畫面 {lots / all.Count:0.00} 其他 {work / all.Count:0.00}"); o.Add("總共最忙的：" + string.Join("、", sum.OrderByDescending(x => x.Value).Take(6).Select(x => $"{Name(x.Key)} {x.Value:0}ms"))); File.WriteAllLines(Path.Combine(dir, "smooth.txt"), o); return;
+        }
         if (Environment.GetEnvironmentVariable("DI_SHORT") == "1")
         {
             var cores = new Dictionary<uint, int>(); CompositionTarget.Rendering += (_, _) => { uint c = GetCurrentProcessorNumber(); cores[c] = cores.GetValueOrDefault(c) + 1; };

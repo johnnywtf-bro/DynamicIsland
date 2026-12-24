@@ -87,7 +87,7 @@
               <WrapPanel x:Name="LMacro"/>
               <UniformGrid x:Name="LQuick" Columns="5"/>
               <UniformGrid x:Name="LShort" Columns="6"/>
-              <TextBlock x:Name="LNone" Text="這一頁的區塊都藏起來了，可以在「設定 › 頁面」打開" FontSize="12.5" Foreground="{DynamicResource Dim}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,18"/>
+              <TextBlock x:Name="LNone" Text="這一頁的區塊都藏起來了，可以在「設定 › 版面 › 頁面」打開" FontSize="12.5" Foreground="{DynamicResource Dim}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,18"/>
             </StackPanel></ScrollViewer>
 
             <!-- 音量 -->

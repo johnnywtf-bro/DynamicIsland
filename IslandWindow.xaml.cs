@@ -13,7 +13,7 @@ namespace DynamicIsland;
 
 public enum Tab { System, Control, Music, Notice, Download, Game, Timer, Today, Clip, Ai, Remind, Shelf, Procs, Mixer, Net, Record, Search, Phone, Note }
 enum Look { Compact, Banner, Full, Mini, Hidden }
-sealed record Pop(string Icon, string Title, string Text, Brush Color, double Seconds, bool Alert, Tab Tab, string Act = "", Action? Do = null, bool Mine = false); // Mine＝使用者自己剛按的，專注時也要讓他看到結果
+sealed record Pop(string Icon, string Title, string Text, Brush Color, double Seconds, bool Alert, Tab Tab, string Act = "", Action? Do = null, bool Mine = false, string Sound = ""); // Mine＝使用者自己剛按的，專注時也要讓他看到結果
 
 public partial class IslandWindow : Window
 {
@@ -60,7 +60,7 @@ public partial class IslandWindow : Window
         demo = Environment.GetCommandLineArgs().Contains("--shots"); away = demo && !(Environment.GetEnvironmentVariable("DI_SMOOTH") == "1" && Environment.GetEnvironmentVariable("DI_SHORT") == "2"); // 只有要和真的螢幕比對時才留在畫面上
 
         Island.SizeChanged += (_, _) => Shape();
-        Island.MouseEnter += (_, _) => { Hover(true); Warm(); }; Island.MouseLeave += (_, _) => { Hover(false); Cool(); }; still.Tick += (_, _) => { still.Stop(); if (look != Look.Full && warm == null && !rec.Running && longEnd == null) Native.FullSpeed(false); };
+        Island.MouseEnter += (_, _) => { Hover(true); Warm(); }; Island.MouseLeave += (_, _) => { Hover(false); Cool(); }; still.Tick += (_, _) => { still.Stop(); Rest(); if (look != Look.Full && warm == null && !rec.Running && longEnd == null) Native.FullSpeed(false); };
         hover.Tick += (_, _) => { hover.Stop(); bool ask = look == Look.Banner && pop?.Do != null; if (MouseOver) { if (ask) popTimer.Stop(); /* 有按鈕的橫幅要讓人按得到，不能一碰就展開 */ else if (cfg.OpenOnHover && (look is Look.Compact or Look.Banner)) Open(pop?.Tab); } else { if (ask && !popTimer.IsEnabled) { popTimer.Interval = TimeSpan.FromSeconds(2); popTimer.Start(); } TryClose(); } };
         Full.MouseLeftButtonDown += DragStart; Full.MouseMove += DragMoveX; Full.MouseLeftButtonUp += (_, _) => { if (Full.IsMouseCaptured) { Full.ReleaseMouseCapture(); cfg.Save(); } };
         Island.MouseLeftButtonUp += (_, _) => { if (look is Look.Compact or Look.Banner) Open(pop?.Tab); };
@@ -86,13 +86,13 @@ public partial class IslandWindow : Window
             if (song && cfg.PopMusic && media.Current is { Playing: true } m && look == Look.Compact) Push(new("\uE8D6", m.Title, m.Artist, Paint.Pink, cfg.PopSeconds * .65, false, Tab.Music));
             Refresh();
         });
-        notices.Arrived += n => Ui(() => { if (cfg.ShowNotifications && !cfg.MutedApps.Contains(n.App)) Push(new("\uEA8F", n.Title == "" ? n.App : n.Title, n.Body == "" ? n.App : n.Body, Paint.Yellow, cfg.PopSeconds, false, Tab.Notice)); });
+        notices.Arrived += n => Ui(() => { if (SawNotice(n)) return; if (cfg.ShowNotifications && !cfg.MutedApps.Contains(n.App)) Push(new("\uEA8F", n.Title == "" ? n.App : n.Title, n.Body == "" ? n.App : n.Body, Paint.Yellow, cfg.PopSeconds, false, Tab.Notice, Sound: SoundOf("Notice"))); });
         notices.Changed += () => Ui(() => { if (tab == Tab.Notice) { FillNotices(); Refit(); } });
-        downloads.Completed += (n, s) => Ui(() => { if (cfg.PopDownload) Push(new("\uE73E", "下載完成", n, Paint.Green, cfg.PopSeconds, false, Tab.Download)); });
+        downloads.Completed += (n, s) => Ui(() => { if (!SawDownload(n) && cfg.PopDownload) Push(new("\uE73E", "下載完成", n, Paint.Green, cfg.PopSeconds, false, Tab.Download, Sound: SoundOf("Download"))); });
         games.Started += g => Ui(() => { if (cfg.PopGame) Push(new("\uE7FC", g.Name, "開始計時，玩得開心！", Paint.Orange, cfg.PopSeconds, false, Tab.Game)); });
         games.Ended += g => Ui(() => { if (cfg.PopGame) Push(new("\uE7FC", g.Name, "這次玩了 " + Span(DateTime.Now - g.Since), Paint.Orange, cfg.PopSeconds, false, Tab.Game)); LoadRecent(); });
         games.FullscreenChanged += () => Ui(() => { if (look != Look.Full && look != Look.Banner && !snipping) Settle(); });
-        guard.Danger += (a, b) => Ui(() => Push(new("\uEB52", a, b, Paint.Red, 4, true, Tab.Game)));
+        guard.Danger += (a, b) => Ui(() => Push(new("\uEB52", a, b, Paint.Red, 4, true, Tab.Game, Sound: SoundOf("Warn"))));
         clips.Changed += () => Ui(() => { if (tab == Tab.Clip) { FillClips(); Refit(); } });
         fps.Changed += () => Ui(Refresh); weather.Changed += () => Ui(() => { Refresh(); SettingsChanged?.Invoke(); });
 
@@ -259,6 +259,9 @@ public partial class IslandWindow : Window
     bool MouseOver => !demo && Island.IsMouseOver; // 測試時使用者可能正在用滑鼠，不能算進去
     /// 動態島從來不是最前面的視窗，Windows 會把它丟到省電的小核慢慢畫。動畫和展開的時候請它全速，收起來就還回去。
     void Hold() { Native.FullSpeed(true); still.Stop(); still.Start(); }
+    /// 動完了再清掉用過的記憶體。讓它自己挑時間的話，偶爾會剛好在動畫中間清，那一格會卡 15 到 30 毫秒。
+    void Rest() { if (GC.GetTotalAllocatedBytes() is var now && now - eaten > 3_000_000) { eaten = now; GC.Collect(0, GCCollectionMode.Forced, true); } }
+    long eaten;
     /// 滑鼠一碰到就先在底下排版好，等真的展開時就不會頓一下。
     void Warm()
     {
@@ -304,10 +307,10 @@ public partial class IslandWindow : Window
     void Push(Pop p)
     {
         // 警告和提醒不能漏掉：正在打字、上一個還沒消失、或動態島被關掉時先排隊
-        if (p.Alert) { if (urgent.Count < 10) urgent.Enqueue(p); if (enabled && guide < 0 && !typing && !dragOut && pop?.Alert != true) { pops.Clear(); popTimer.Stop(); ShowPop(urgent.Dequeue()); } return; }
+        if (p.Alert) { Ring(p.Sound); if (urgent.Count < 10) urgent.Enqueue(p); if (enabled && guide < 0 && !typing && !dragOut && pop?.Alert != true) { pops.Clear(); popTimer.Stop(); ShowPop(urgent.Dequeue()); } return; }
         if ((Focusing || Quiet) && !p.Mine) { if (p.Tab == Tab.Notice) { if (Focusing) held++; if (Quiet) sceneHeld++; } return; } // 專注和安靜的情境時，一般的先收著
         if (!enabled || guide >= 0 || look is Look.Full or Look.Hidden) return;
-        if (pops.Count < 4) pops.Enqueue(p); NextPop();
+        if (pops.Count < 4) { pops.Enqueue(p); Ring(p.Sound, false); } NextPop();
     }
     void NextPop()
     {
@@ -329,10 +332,10 @@ public partial class IslandWindow : Window
         if (ticks % 4 == 0) Native.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x13); // 別的置頂視窗可能蓋過來
         if (look == Look.Full) TryClose();
         if (demo) realPop ??= sys.GpuTemp >= cfg.GpuWarnTemp ? $"顯示卡 {sys.GpuTemp:0}°C" : null; // 測試時真的警告不能插進來，不然結果會跟著電腦當下的狀況變
-        else if (sys.GpuTemp >= cfg.GpuWarnTemp && !hot) { hot = true; Push(new("\uE7BA", $"顯示卡 {sys.GpuTemp:0}°C，太燙了", "降低畫質或墊高筆電讓它喘口氣", Paint.Red, 6, true, Tab.System)); }
+        else if (sys.GpuTemp >= cfg.GpuWarnTemp && !hot) { hot = true; Push(new("\uE7BA", $"顯示卡 {sys.GpuTemp:0}°C，太燙了", "降低畫質或墊高筆電讓它喘口氣", Paint.Red, 6, true, Tab.System, Sound: SoundOf("Warn"))); }
         else if (sys.GpuTemp >= 0 && sys.GpuTemp < cfg.GpuWarnTemp - 6) hot = false;
         if (timer.Finished()) TimerDone();
-        net.Host = cfg.PingHost; phone.Expire(); Nag(); Remind(); Playing(); Count(); if (!demo) Power(); Refresh();
+        net.Host = cfg.PingHost; phone.Expire(); Nag(); Remind(); Playing(); Count(); if (!demo) { Power(); Watch(); } Refresh();
     }
 
     void Refresh() { if (look is Look.Compact or Look.Mini) { var w = compactWidth; RefreshCompact(); if (w != compactWidth) Show(look); } else if (look == Look.Full && !Moving) RefreshPage(); }
@@ -574,7 +577,7 @@ public partial class IslandWindow : Window
             UpdateLayout(); var dpi = 2.0; var rt = new RenderTargetBitmap((int)(ActualWidth * dpi), (int)(ActualHeight * dpi), 96 * dpi, 96 * dpi, PixelFormats.Pbgra32); rt.Render((Visual)Content);
             var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rt)); using var f = File.Create(Path.Combine(dir, name + ".png")); enc.Save(f);
         }
-        Directory.CreateDirectory(dir); if (Environment.GetEnvironmentVariable("DI_PART") == "ctl") { await Task.Delay(1500); await ShotsControl(Save, dir); return; } if (Environment.GetEnvironmentVariable("DI_PART") == "style") { await Task.Delay(1500); await ShotsStyle(Save, dir); return; }
+        Directory.CreateDirectory(dir); if (Environment.GetEnvironmentVariable("DI_PART") == "pin") { await Task.Delay(1500); File.WriteAllText(Path.Combine(dir, "poke.txt"), await PokePin(dir) + "\n"); return; } if (Environment.GetEnvironmentVariable("DI_PART") == "ctl") { await Task.Delay(1500); await ShotsControl(Save, dir); return; } if (Environment.GetEnvironmentVariable("DI_PART") == "style") { await Task.Delay(1500); await ShotsStyle(Save, dir); return; }
         if (Environment.GetEnvironmentVariable("DI_PART") == "set") { cfg.IdleItems = ["Time", "Weather", "Cpu"]; await Task.Delay(500); OpenSettings(); await settings!.Shots(dir); return; }
         await Task.Delay(4000);
         Save("compact");

@@ -29,8 +29,8 @@ public partial class IslandWindow
         RInput.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; AddReminder(); } }; RAdd.Click += (_, _) => AddReminder();
 
         blue.Changed += () => Dispatcher.BeginInvoke(() => { FillBlue(); LowBattery(); Refresh(); if (tab == Tab.Control) Refit(); });
-        blue.Connected += d => Dispatcher.BeginInvoke(() => { if (cfg.PopBluetooth) Push(new(d.Audio ? "\uE7F6" : "\uE702", d.Name, d.Battery >= 0 ? $"已連線 · 電量 {d.Battery}%" : "已連線", Paint.Cyan, cfg.PopSeconds, false, Tab.Control)); });
-        blue.Disconnected += d => Dispatcher.BeginInvoke(() => { budsWarned.Remove(d.Name); if (cfg.PopBluetooth) Push(new("\uE702", d.Name, "已斷線", Paint.Dim, cfg.PopSeconds * .75, false, Tab.Control)); });
+        blue.Connected += d => Dispatcher.BeginInvoke(() => { if (cfg.PopBluetooth) Push(new(d.Audio ? "\uE7F6" : "\uE702", d.Name, d.Battery >= 0 ? $"已連線 · 電量 {d.Battery}%" : "已連線", Paint.Cyan, cfg.PopSeconds, false, Tab.Control, Sound: SoundOf("Blue"))); });
+        blue.Disconnected += d => Dispatcher.BeginInvoke(() => { budsWarned.Remove(d.Name); if (cfg.PopBluetooth) Push(new("\uE702", d.Name, "已斷線", Paint.Dim, cfg.PopSeconds * .75, false, Tab.Control, Sound: SoundOf("Blue"))); });
         FillBlue(); DrawSort();
     }
 
@@ -145,7 +145,7 @@ public partial class IslandWindow
     {
         var now = DateTime.Now; bool any = false;
         foreach (var r in cfg.Reminders)
-            if (r.Check(now) is { } say) { any = true; if (cfg.TimerSound) System.Media.SystemSounds.Exclamation.Play(); Push(new("\uE823", r.Text, say, Paint.Orange, 10, true, Tab.Today)); }
+            if (r.Check(now) is { } say) { any = true; Push(new("\uE823", r.Text, say, Paint.Orange, 10, true, Tab.Today, Sound: SoundOf("Remind"))); }
         if (cfg.Reminders.RemoveAll(r => r.Done && now - r.At > TimeSpan.FromDays(2)) > 0) any = true;
         if (any) { cfg.Save(); if (tab == Tab.Today) { FillTodos(); Refit(); } }
     }
@@ -237,7 +237,7 @@ public partial class IslandWindow
 
         cfg.Reminders.Clear(); cfg.Todos.Clear(); Open(Tab.Remind); RInput.Text = "買牛奶"; AddReminder(); Check("沒寫時間就是待辦", cfg.Todos.Count == 1 && cfg.Reminders.Count == 0); RInput.Text = "明天下午三點 交作業"; Check("打字自動填時間", rAt == DateTime.Today.AddDays(1).AddHours(15)); RAdd.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Check("加入提醒", cfg.Reminders.Count == 1 && cfg.Reminders[0].Text == "交作業" && RInput.Text == ""); keepUntil = DateTime.Now.AddMinutes(1);
-        cfg.Reminders.Clear(); pop = null; typing = true; cfg.Reminders.Add(new() { Text = "測試", At = DateTime.Now }); cfg.TimerSound = false; Remind(); Check("打字時提醒先排隊", look == Look.Full && urgent.Count == 1); typing = false; Settle(); NextPop(); Check("打完字就跳出來", look == Look.Banner && BTitle.Text == "測試");
+        cfg.Reminders.Clear(); pop = null; typing = true; cfg.Reminders.Add(new() { Text = "測試", At = DateTime.Now }); Remind(); Check("打字時提醒先排隊", look == Look.Full && urgent.Count == 1); typing = false; Settle(); NextPop(); Check("打完字就跳出來", look == Look.Banner && BTitle.Text == "測試");
         if (uses.Count == 0) Open(Tab.Procs); for (int i = 0; i < 8 && uses.Count == 0; i++) await Task.Delay(500); sort = ProcSort.Cpu; Check("程式排行由大到小", ProcessService.Order(uses, sort).Take(5).Select(u => u.Cpu).ToArray() is { Length: 5 } c && c.SequenceEqual(c.OrderDescending()));
         return string.Join("\n", o);
     }
@@ -258,6 +258,6 @@ public partial class IslandWindow
     void LowBattery()
     {
         foreach (var d in blue.Items.Where(d => d.Battery >= 0))
-            if (d.Battery > 25) budsWarned.Remove(d.Name); else if (d.Battery <= 20 && budsWarned.Add(d.Name) && cfg.PopBluetooth) Push(new("\uE851", d.Name, $"電量只剩 {d.Battery}%", Paint.Red, 5, true, Tab.Control));
+            if (d.Battery > 25) budsWarned.Remove(d.Name); else if (d.Battery <= 20 && budsWarned.Add(d.Name) && cfg.PopBluetooth) Push(new("\uE851", d.Name, $"電量只剩 {d.Battery}%", Paint.Red, 5, true, Tab.Control, Sound: SoundOf("Warn")));
     }
 }
