@@ -22,7 +22,7 @@ public partial class IslandWindow
 
     public void OpenSettings()
     {
-        if (settings != null) { settings.Activate(); return; }
+        if (settings != null) { if (settings.WindowState == WindowState.Minimized) settings.WindowState = WindowState.Normal; settings.Activate(); return; }
         settings = new SettingsWindow(cfg, this); settings.Closed += (_, _) => { settings = null; cfg.Save(); };
         // 放在動態島旁邊、不蓋住它：挑空間大的那一側，視窗配合空間縮窄；真的放不下就靠螢幕邊
         var area = SystemParameters.WorkArea; double k = cfg.Scale / 100, mid = Left + Width / 2, half = 253 * k, onRight = area.Right - mid - half, onLeft = mid - half - area.Left;

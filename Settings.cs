@@ -25,6 +25,7 @@ public sealed class Settings
     public bool OpenOnHover { get; set; } = true;
     public double HoverDelay { get; set; } = 130;
     public bool LockPosition { get; set; }
+    public bool SettingsOnTop { get; set; }                             // 設定視窗置頂
     // 提醒
     public bool PopMusic { get; set; } = true;
     public bool PopDownload { get; set; } = true;

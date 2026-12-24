@@ -118,6 +118,7 @@ public partial class IslandWindow : Window
     {
         Theme(); sys.Start(stop); tick.Start(); Settle(); LoadRecent();
         if (demo) return;
+        _ = Dispatcher.InvokeAsync(async () => { try { await Task.Delay(6000, stop); await WarmUp(); } catch (OperationCanceledException) { } catch (Exception e) { Log.Write("暖機", e); } }, DispatcherPriority.Background);
         weather.Start(stop); blue.Start(stop); downloads.Start(stop); games.Start(stop); guard.Start(stop);
         if (!cfg.Welcomed) _ = Task.Delay(1200).ContinueWith(_ => Dispatcher.BeginInvoke(StartGuide));
         await media.Start(); await notices.Start(stop);
@@ -238,6 +239,7 @@ public partial class IslandWindow : Window
     /// 展開。t 為 null 時維持上次看的頁面。
     public void Open(Tab? t)
     {
+        if (warmBack is { } mine) { tab = mine; warmBack = null; } // 正在暖機，回到使用者上次看的頁
         if (!enabled) { enabled = true; }
         if (guide >= 0) { if (t != null && pop == null) EndGuide(); else if (guide == 1 && guideLeft) GuideTo(2); }
         popTimer.Stop(); pop = null; keepUntil = MouseOver ? default : DateTime.Now.AddSeconds(6); // 用快捷鍵開的，滑鼠不在上面也先留著
@@ -255,9 +257,23 @@ public partial class IslandWindow : Window
     void Warm()
     {
         if (demo && !warmTest || look != Look.Compact || !cfg.OpenOnHover || pop != null || guide >= 0 || warm != null || !enabled) return;
+        if (warmBack is { } mine) { tab = mine; warmBack = null; }
         Select(tab); RefreshPage(); Full.IsHitTestVisible = false; Full.Height = Math.Max(0, PageHeight() - 2); Full.BeginAnimation(OpacityProperty, null); Full.Opacity = .004; shown.Add(Full); Full.Visibility = Visibility.Visible; Hold(); UpdateLayout(); warm = tab;
     }
     void Cool() { if (warm == null) return; warm = null; if (look == Look.Full) return; shown.Remove(Full); Full.Opacity = 0; Full.Visibility = Visibility.Collapsed; Hold(); }
+    /// 每一頁第一次打開都要多花十幾到幾十毫秒準備。開機後閒著時先在底下各排一次，之後打開就不會頓。
+    async Task WarmUp()
+    {
+        bool Free() => look == Look.Compact && enabled && !MouseOver && pop == null && guide < 0 && warm == null && !typing && games.Current == null; if (!Free()) return; var (was, seen) = (tab, lastIn.ToArray()); warmBack = was;
+        foreach (var t in new[] { Tab.System, Tab.Net, Tab.Clip, Tab.Today, Tab.Note, Tab.Shelf, Tab.Timer, Tab.Game, Tab.Record, Tab.Notice, Tab.Download, Tab.Control })
+        {
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); if (!Free() || warmBack == null) break;
+            Select(t); RefreshPage(); Full.IsHitTestVisible = false; Full.Height = Math.Max(0, PageHeight() - 2); Full.BeginAnimation(OpacityProperty, null); Full.Opacity = .004; shown.Add(Full); Full.Visibility = Visibility.Visible; UpdateLayout(); await Task.Delay(40);
+            if (look != Look.Compact || warm != null) break; shown.Remove(Full); Full.Opacity = 0; Full.Visibility = Visibility.Collapsed; // 使用者剛好打開了就讓給他
+        }
+        bool taken = warmBack == null; warmBack = null; var now = tab; lastIn.Clear(); foreach (var (g, t) in seen) lastIn[g] = t; if (taken) lastIn[GroupOf(now)] = now; else if (look == Look.Compact) Select(was); else tab = was;
+    }
+    Tab? warmBack;
     bool warmTest;
 
     void TryClose()
@@ -300,15 +316,17 @@ public partial class IslandWindow : Window
     }
 
     // ───────── 每秒更新 ─────────
+    string? realPop;
     void Tick()
     {
         ticks++;
         if (ticks % 4 == 0) Native.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x13); // 別的置頂視窗可能蓋過來
         if (look == Look.Full) TryClose();
-        if (sys.GpuTemp >= cfg.GpuWarnTemp && !hot) { hot = true; Push(new("\uE7BA", $"顯示卡 {sys.GpuTemp:0}°C，太燙了", "降低畫質或墊高筆電讓它喘口氣", Paint.Red, 6, true, Tab.System)); }
+        if (demo) realPop ??= sys.GpuTemp >= cfg.GpuWarnTemp ? $"顯示卡 {sys.GpuTemp:0}°C" : null; // 測試時真的警告不能插進來，不然結果會跟著電腦當下的狀況變
+        else if (sys.GpuTemp >= cfg.GpuWarnTemp && !hot) { hot = true; Push(new("\uE7BA", $"顯示卡 {sys.GpuTemp:0}°C，太燙了", "降低畫質或墊高筆電讓它喘口氣", Paint.Red, 6, true, Tab.System)); }
         else if (sys.GpuTemp >= 0 && sys.GpuTemp < cfg.GpuWarnTemp - 6) hot = false;
         if (timer.Finished()) TimerDone();
-        net.Host = cfg.PingHost; phone.Expire(); Nag(); Remind(); Playing(); Count(); Power(); Refresh();
+        net.Host = cfg.PingHost; phone.Expire(); Nag(); Remind(); Playing(); Count(); if (!demo) Power(); Refresh();
     }
 
     void Refresh() { if (look is Look.Compact or Look.Mini) { var w = compactWidth; RefreshCompact(); if (w != compactWidth) Show(look); } else if (look == Look.Full && !Moving) RefreshPage(); }
@@ -546,7 +564,8 @@ public partial class IslandWindow : Window
     public async Task TakeShots(string dir)
     {
         if (Environment.GetEnvironmentVariable("DI_SMOOTH") == "1") { await MeasureSmooth(dir); return; }
-        Directory.CreateDirectory(dir); await Task.Delay(4000);
+        Directory.CreateDirectory(dir); if (Environment.GetEnvironmentVariable("DI_PART") == "set") { cfg.IdleItems = ["Time", "Weather", "Cpu"]; await Task.Delay(500); OpenSettings(); await settings!.Shots(dir); return; }
+        await Task.Delay(4000);
         void Save(string name)
         {
             UpdateLayout(); var dpi = 2.0; var rt = new RenderTargetBitmap((int)(ActualWidth * dpi), (int)(ActualHeight * dpi), 96 * dpi, 96 * dpi, PixelFormats.Pbgra32); rt.Render((Visual)Content);

@@ -6,7 +6,7 @@
 
 第一次開啟會有 30 秒的教學，想再看可以到「設定 › 其他」。
 
-**設定**：展開後按右上角的齒輪。改了立刻生效，不用存檔。
+**設定**：展開後按右上角的齒輪。改了立刻生效，不用存檔。上面可以搜尋（Ctrl+F），「置頂」會讓設定視窗一直蓋在其他視窗上面。
 
 | 動作 | 結果 |
 |---|---|
@@ -155,7 +155,7 @@
 - `更新.bat`：請動態島存檔關閉，重新產生 `exe/`，再打開。需要 .NET 9 SDK。
 - `打包給別人.bat`：產生 `給別人/`，把整個資料夾傳給對方就好。
 - 改之前先 `git commit`，改壞了用 `git restore .` 退回。
-- 在編譯資料夾裡執行 `DynamicIsland.exe --selftest 報告.txt` 可以檢查各功能；加上環境變數 `DYNAMICISLAND_BARE=1` 會假裝沒有 NVIDIA、Steam、Ollama 和搜尋索引。`--selftest-record 資料夾` 會真的錄幾秒主螢幕左上角來檢查錄影。`--shots` 可以用環境變數 `DI_PART=pics`（只拍圖）和 `DI_PART=test`（只測操作）分成兩段。設環境變數 `DI_SMOOTH=1` 再執行 `--shots 資料夾` 會量每個動畫順不順（加 `DI_SHORT=1` 是短版），要在電腦閒的時候比才準。`--selftest-files 資料夾` 會把資料夾裡的圖片和 PDF 都處理一遍。`--selftest-link 資料夾` 會在本機開傳檔 50 秒，給測試程式連。`--selftest-stitch 檔案` 只測長截圖拼接，`--selftest-cost 檔案` 量每種背景工作花多少 CPU。
+- 在編譯資料夾裡執行 `DynamicIsland.exe --selftest 報告.txt` 可以檢查各功能；加上環境變數 `DYNAMICISLAND_BARE=1` 會假裝沒有 NVIDIA、Steam、Ollama 和搜尋索引。`--selftest-record 資料夾` 會真的錄幾秒主螢幕左上角來檢查錄影。`--shots` 可以用環境變數 `DI_PART=pics`（只拍圖）和 `DI_PART=test`（只測操作）分成兩段，`DI_PART=set` 只看設定視窗。設環境變數 `DI_SMOOTH=1` 再執行 `--shots 資料夾` 會量每個動畫順不順（加 `DI_SHORT=1` 是短版，`3` 是量記憶體有沒有越長越多，`4` 只量換頁），要在電腦閒的時候比才準。`--selftest-files 資料夾` 會把資料夾裡的圖片和 PDF 都處理一遍。`--selftest-link 資料夾` 會在本機開傳檔 50 秒，給測試程式連。`--selftest-stitch 檔案` 只測長截圖拼接，`--selftest-cost 檔案` 量每種背景工作花多少 CPU。
 
 `Services/` 每個檔案是一個資料來源。`IslandWindow` 是畫面和動畫，另外拆成 `Extra`（控制、計時器、外觀）、`More`（暫存區、待辦提醒、程式排行、藍牙）、`Tools`（截圖抓文字、統計）、`Plus`（各程式音量、網路紀錄、搜尋、錄影、專注、教學）、`Files`（圖片和 PDF 小工具）、`Link`（手機傳檔、筆記、結束程式）、`Scene`（截圖標註的開始和存檔、情境）、`Pin`（長截圖、釘圖）。`MarkWindow` 是截圖標註的畫面，`SettingsWindow` 是設定視窗。
 出錯紀錄在 `%TEMP%\DynamicIsland\log.txt`。

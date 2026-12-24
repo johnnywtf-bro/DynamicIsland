@@ -8,6 +8,7 @@ public partial class IslandWindow
 {
     [System.Runtime.InteropServices.DllImport("kernel32")] static extern uint GetCurrentProcessorNumber();
     [System.Runtime.InteropServices.DllImport("kernel32")] static extern uint GetCurrentThreadId();
+    [System.Runtime.InteropServices.DllImport("user32")] static extern uint GetGuiResources(IntPtr process, uint kind);
     /// 螢幕上真的看到的，和應該長的樣子差多少（每點平均，0～255）。
     double OffScreen(string save = "")
     {
@@ -17,7 +18,7 @@ public partial class IslandWindow
     }
     async Task MeasureSmooth(string dir)
     {
-        Directory.CreateDirectory(dir); var o = new List<string> { $"畫法 {System.Windows.Media.RenderOptions.ProcessRenderMode}，等級 {RenderCapability.Tier >> 16}" }; await Task.Delay(3500); FakePlus(); await Task.Delay(500);
+        Directory.CreateDirectory(dir); var o = new List<string> { $"畫法 {System.Windows.Media.RenderOptions.ProcessRenderMode}，等級 {RenderCapability.Tier >> 16}" }; await Task.Delay(3500); FakePlus(); await Task.Delay(500); if (Environment.GetEnvironmentVariable("DI_COLD") != "1") { var w = Stopwatch.StartNew(); await WarmUp(); o.Add($"暖機 {w.ElapsedMilliseconds}ms，回到 {tab}"); await Task.Delay(300); }
         var sw = Stopwatch.StartNew(); var gaps = new List<double>(); double last = -1; TimeSpan seen = default; bool on = false;
         CompositionTarget.Rendering += (_, e) => { if (!on) return; var t = ((RenderingEventArgs)e).RenderingTime; if (t == seen) return; seen = t; double n = sw.Elapsed.TotalMilliseconds; if (last >= 0) gaps.Add(n - last); last = n; }; int frames = 0; TimeSpan seen2 = default; CompositionTarget.Rendering += (_, e) => { var t = ((RenderingEventArgs)e).RenderingTime; if (t != seen2) { seen2 = t; frames++; } };
         var sums = new List<(string, double, double, double, int)>();
@@ -30,6 +31,19 @@ public partial class IslandWindow
                 keepUntil = default; if (name != "收起") { on = false; pop = null; Settle(); await Task.Delay(420); } else { Open(Tab.System); await Task.Delay(450); }
             }
         }
+        if (Environment.GetEnvironmentVariable("DI_SHORT") == "3") // 記憶體：每種動作重複做很多次，做完清一次，看有沒有越長越多
+        {
+            (double Managed, double Private, int Handles, uint Gdi) Now() { for (int i = 0; i < 3; i++) { GC.Collect(); GC.WaitForPendingFinalizers(); } using var me = Process.GetCurrentProcess(); return (GC.GetTotalMemory(true) / 1048576.0, me.PrivateMemorySize64 / 1048576.0, me.HandleCount, GetGuiResources(me.Handle, 0)); }
+            async Task Many(string name, int n, Func<int, Task> go)
+            {
+                for (int i = 0; i < n / 4; i++) await go(i); await Task.Delay(300); var a = Now(); for (int i = 0; i < n; i++) await go(i); await Task.Delay(300); var b = Now(); for (int i = 0; i < n; i++) await go(i); await Task.Delay(300); var c = Now();
+                o.Add($"{name,-10} 每輪 {n} 次　程式物件 {a.Managed:0.0}→{b.Managed:0.0}→{c.Managed:0.0} MB　整體 {a.Private:0}→{b.Private:0}→{c.Private:0} MB　控制代碼 {a.Handles}→{b.Handles}→{c.Handles}　GDI {a.Gdi}→{b.Gdi}→{c.Gdi}"); File.WriteAllLines(Path.Combine(dir, "smooth.txt"), o);
+            }
+            var ids = tabs.Select(t => t.Id).Where(t => t != Tab.Phone).ToArray(); await Many("開合換頁", 60, async i => { Open(ids[i % ids.Length]); await Task.Delay(30); keepUntil = default; Settle(); await Task.Delay(20); });
+            await Many("設定視窗", 8, async i => { OpenSettings(); settings!.ShowActivated = false; await Task.Delay(40); settings!.Close(); await Task.Delay(20); }); await Many("程式排行", 25, async i => { uses = await Task.Run(procs.Sample); Open(Tab.Procs); FillProcs(); await Task.Delay(10); });
+            await Many("跳通知", 40, async i => { ShowPop(new("\uE73E", "測試 " + i, "一段文字", Controls.Paint.Green, 30, false, Tab.System)); await Task.Delay(20); }); pop = null; await Many("音量", 40, async i => { Open(Tab.Mixer); await ReadSound(); await Task.Run(Services.Audio.Apps); }); await Many("系統數字", 150, async i => { Open(Tab.System); Refresh(); RefreshPage(); await Task.Delay(5); });
+            await Many("放著不動", 12, async i => await Task.Delay(300)); return;
+        }
         if (Environment.GetEnvironmentVariable("DI_SHORT") == "2") { int bad = 0; foreach (var (n, id) in new[] { Tab.Note, Tab.System, Tab.Control, Tab.Shelf, Tab.Today, Tab.Net, Tab.Mixer }.SelectMany(x => new[] { (0, x), (1, x) })) { keepUntil = default; Settle(); await Task.Delay(n == 0 ? 600 : 150); Open(id); keepUntil = DateTime.Now.AddMinutes(1); await Task.Delay(1000); double a = OffScreen(); await Task.Delay(1200); double b = OffScreen(Path.Combine(dir, $"off-{id}-{n}.png")); if (b > 6) bad++; o.Add($"{id} {(n == 0 ? "慢開" : "快開")}　一秒後差 {a:0.0}　兩秒後差 {b:0.0}　still={still.IsEnabled} 寬 {Island.ActualWidth:0} 透明 {Full.Opacity:0.00}"); } o.Add("不一樣的 " + bad); File.WriteAllLines(Path.Combine(dir, "smooth.txt"), o); return; }
         if (Environment.GetEnvironmentVariable("DI_SHORT") == "1")
         {
@@ -38,9 +52,9 @@ public partial class IslandWindow
             var every = new List<double>(); frames = 0; double u0 = Mine(), p0 = All(), open = 0; for (int k = 0; k < 3; k++) foreach (var id in new[] { Tab.System, Tab.Control, Tab.Shelf, Tab.Today }) { gaps.Clear(); last = -1; on = true; Open(id); await Task.Delay(420); on = false; if (k > 0) every.AddRange(gaps); keepUntil = default; double c = sw.Elapsed.TotalMilliseconds; Settle(); await Task.Delay(420); }
             every.Sort(); int big = cores.Where(x => x.Key < 8).Sum(x => x.Value), few = cores.Where(x => x.Key >= 8).Sum(x => x.Value); o.Add($"大核 {100.0 * big / (big + few):0}%　格數 {every.Count}　平均 {every.Average():0.0}ms　中間 {every[every.Count / 2]:0.0}　最慢一成 {every[every.Count * 9 / 10]:0.0}　最慢 {every[^1]:0.0}　超過 20ms {every.Count(x => x > 20)}　總格數 {frames}　每格：排版 {(Mine() - u0) / frames:0.00}ms 繪圖 {(All() - p0 - Mine() + u0) / frames:0.00}ms"); File.WriteAllLines(Path.Combine(dir, "smooth.txt"), o); return;
         }
-        foreach (var t in tabs) await Run("展開 " + t.Name, () => Open(t.Id));
+        if (Environment.GetEnvironmentVariable("DI_SHORT") != "4") foreach (var t in tabs) await Run("展開 " + t.Name, () => Open(t.Id));
         // 真的用滑鼠時：碰到先準備，130 毫秒後才展開
-        warmTest = true; foreach (var id in new[] { Tab.System, Tab.Control, Tab.Shelf }) { tab = id; for (int k = 0; k < 2; k++) { tab = id; var w0 = sw.Elapsed.TotalMilliseconds; Warm(); o.Add($"準備 {tabs.First(x => x.Id == id).Name} {sw.Elapsed.TotalMilliseconds - w0:0.0}ms"); await Task.Delay(130); await Run("碰到展開", () => Open(null), 420, 1); } } warmTest = false;
+        warmTest = true; if (Environment.GetEnvironmentVariable("DI_SHORT") != "4") foreach (var id in new[] { Tab.System, Tab.Control, Tab.Shelf }) { tab = id; for (int k = 0; k < 2; k++) { tab = id; var w0 = sw.Elapsed.TotalMilliseconds; Warm(); o.Add($"準備 {tabs.First(x => x.Id == id).Name} {sw.Elapsed.TotalMilliseconds - w0:0.0}ms"); await Task.Delay(130); await Run("碰到展開", () => Open(null), 420, 1); } } warmTest = false;
         Open(Tab.System); await Task.Delay(500); await Run("收起", () => { keepUntil = default; Settle(); }); foreach (var t in new[] { Tab.Control, Tab.Shelf, Tab.Today, Tab.Search, Tab.Procs }) { Open(Tab.System); await Task.Delay(500); await Run("換頁 " + tabs.First(x => x.Id == t).Name, () => Select(t)); }
         await Run("橫幅", () => ShowPop(new("\uE73E", "測試", "一段文字", Controls.Paint.Green, 30, false, Tab.System)));
         File.WriteAllLines(Path.Combine(dir, "smooth.txt"), o);
