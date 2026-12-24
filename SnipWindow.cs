@@ -11,7 +11,7 @@ namespace DynamicIsland;
 sealed class SnipWindow : Window
 {
     readonly int[] px; readonly int w, h; Point? from;
-    readonly RectangleGeometry hole = new(); readonly Rectangle frame = new() { Stroke = Paint.Cyan, StrokeThickness = 2, Visibility = Visibility.Hidden };
+    readonly RectangleGeometry hole = new(); readonly Rectangle frame = new() { Stroke = Paint.Blue, StrokeThickness = 2, Visibility = Visibility.Hidden };
     public Int32Rect? Picked { get; private set; }
 
     public SnipWindow(int[] pixels, int width, int height, string say = "拖曳框選要抓的文字，按 Esc 取消")
@@ -19,7 +19,7 @@ sealed class SnipWindow : Window
         (px, w, h) = (pixels, width, height); WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; Topmost = true; ShowInTaskbar = false; Cursor = Cursors.Cross; Background = Brushes.Black; Title = "框選";
         Left = Top = 0; Width = SystemParameters.PrimaryScreenWidth; Height = SystemParameters.PrimaryScreenHeight;
         var full = new RectangleGeometry(new(0, 0, Width, Height)); var c = new Canvas(); c.Children.Add(frame);
-        var tip = new Border { Background = Paint.Of("#E60A0A0C"), CornerRadius = new(16), Padding = new(16, 8, 16, 8), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 24, 0, 0), IsHitTestVisible = false, Child = new TextBlock { Text = say, Foreground = Paint.Ink, FontSize = 14, FontFamily = (FontFamily)Application.Current.FindResource("Ui") } };
+        var tip = new Border { Background = Paint.Of("#E60A0A0C"), CornerRadius = new(16), Padding = new(16, 8, 16, 8), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 24, 0, 0), IsHitTestVisible = false, Child = new TextBlock { Text = say, Foreground = Paint.White, FontSize = 14, FontFamily = (FontFamily)Application.Current.FindResource("Ui") } };
         var g = new Grid(); g.Children.Add(new Image { Source = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, px, w * 4), Stretch = Stretch.Fill });
         g.Children.Add(new System.Windows.Shapes.Path { Fill = Paint.Of("#80000000"), Data = new CombinedGeometry(GeometryCombineMode.Exclude, full, hole) }); g.Children.Add(c); g.Children.Add(tip); Content = g;
         MouseLeftButtonDown += (_, e) => { from = e.GetPosition(this); CaptureMouse(); }; MouseRightButtonDown += (_, _) => Close();

@@ -28,20 +28,10 @@ public partial class IslandWindow
         var area = SystemParameters.WorkArea; double k = cfg.Scale / 100, mid = Left + Width / 2, half = 253 * k, onRight = area.Right - mid - half, onLeft = mid - half - area.Left;
         bool right = onRight >= onLeft; settings.Width = Math.Clamp(Math.Max(onRight, onLeft) - 6, settings.MinWidth, 580); settings.Height = Math.Min(620, area.Height - 20);
         settings.Left = right ? Math.Min(mid + half + 3, area.Right - settings.Width) : Math.Max(area.Left, mid - half - 3 - settings.Width); settings.Top = area.Top + 6;
-        settings.Show(); if (!demo) settings.Activate();
+        if (away) { settings.Left = Left - 700; settings.ShowActivated = false; } settings.Show(); if (!demo) settings.Activate();
     }
 
     // ───────── 外觀 ─────────
-    SolidColorBrush? accent;
-    Brush Tint(Brush own) => accent ?? own;
-    void Theme()
-    {
-        accent = Try(cfg.Accent); var bg = (Try(cfg.Background) ?? Paint.Of("#0A0A0C")).Color;
-        bg.A = (byte)Math.Clamp(cfg.Opacity * 2.55, 40, 255); Island.Background = new SolidColorBrush(bg);
-        MBar.Background = Tint(Paint.Pink); VBar.Color = Tint(Paint.Green); LBar.Color = Tint(Paint.Yellow); VBar.InvalidateVisual(); XBar.Color = VBar.Color; XBar.InvalidateVisual(); mix.Clear(); LBar.InvalidateVisual();
-    }
-    static SolidColorBrush? Try(string s) { try { return s == "" ? null : Paint.Of(s); } catch (FormatException) { return null; } }
-
     /// 組的順序看設定裡的頁面順序；一組裡的頁面全關掉，那組就不顯示。
     internal List<Group> AllGroups() => cfg.TabOrder.Where(t => t != Tab.Remind).Select(GroupOf).Concat(Groups).Distinct().ToList();
     List<Tab> VisibleTabs() { var v = AllGroups().SelectMany(g => g.Pages).Where(t => !cfg.HiddenTabs.Contains(t)).ToList(); return v.Count > 0 ? v : [Tab.System]; }
@@ -97,7 +87,7 @@ public partial class IslandWindow
         Quick("Rec", "\uE7C8", "錄影", () => Select(Tab.Record));
         Quick("Task", "\uE9D9", "工作管理員", () => Run("taskmgr.exe"));
         Quick("Lock", "\uE72E", "鎖定電腦", () => Native.LockWorkStation());
-        FillShortcuts(); FillPresets(); BuildMorePages(); BuildPlusPages(); BuildLinkPages(); FillScenes();
+        FillShortcuts(); FillPresets(); BuildMorePages(); BuildPlusPages(); BuildLinkPages(); FillScenes(); FillMacros();
 
         TPlay.Click += (_, _) => { timer.Toggle(); RefreshTimer(); }; TAdd.Click += (_, _) => { timer.Add(TimeSpan.FromMinutes(1)); RefreshTimer(); }; TStop.Click += (_, _) => { timer.Stop(); RefreshTimer(); Refit(); };
     }
@@ -213,7 +203,7 @@ public partial class IslandWindow
     void RefreshToday()
     {
         DDate.Text = DateTime.Now.ToString("M 月 d 日"); DWeek.Text = DateTime.Now.ToString("dddd");
-        var w = weather.Now; WIcon.Text = w?.Icon ?? ""; WIcon.Visibility = w == null ? Visibility.Collapsed : Visibility.Visible; WTemp.Visibility = WIcon.Visibility; if (w != null) WIcon.Foreground = Paint.Of(w.Color);
+        var w = weather.Now; WIcon.Text = w?.Icon ?? ""; WIcon.Visibility = w == null ? Visibility.Collapsed : Visibility.Visible; WTemp.Visibility = WIcon.Visibility; if (w != null) WIcon.Foreground = Paint.Fit(Paint.Of(w.Color));
         WTemp.Text = w == null ? "" : $"{w.Place} {w.Temp:0}°"; WInfo.Text = w != null ? $"{w.Text} · {w.Low:0}~{w.High:0}° · 降雨 {w.Rain}%" : cfg.City.Trim() == "" ? "在設定裡填城市就會顯示天氣" : weather.Status != "" ? weather.Status : "讀取天氣中…";
     }
 }

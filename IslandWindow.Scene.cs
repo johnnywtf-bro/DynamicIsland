@@ -67,7 +67,7 @@ public partial class IslandWindow
         LScene.Children.Clear(); var on = SceneNow;
         foreach (var s in cfg.Scenes)
         {
-            bool me = s == on; var ink = me ? Paint.Of("#0A0A0C") : Paint.Ink; var p = new StackPanel { Orientation = Orientation.Horizontal }; var i = Glyph(s.Icon, 13, ink); i.Margin = new(0, 0, 6, 0); p.Children.Add(i); p.Children.Add(new TextBlock { Text = Cut(s.Name, 10), FontSize = 12.5, Foreground = ink });
+            bool me = s == on; var ink = me ? Paint.Over(Tint(Paint.Purple)) : Paint.Ink; var p = new StackPanel { Orientation = Orientation.Horizontal }; var i = Glyph(s.Icon, 13, ink); i.Margin = new(0, 0, 6, 0); p.Children.Add(i); p.Children.Add(new TextBlock { Text = Cut(s.Name, 10), FontSize = 12.5, Foreground = ink });
             var b = new Button { Style = (Style)FindResource("Btn"), Background = me ? Tint(Paint.Purple) : (Brush)FindResource("Card"), Padding = new(12, 6, 12, 6), Margin = new(0, 0, 6, 6), Content = p, ToolTip = me ? "再按一次就回到原本的樣子" : Scenes.Tell(s) }; System.Windows.Automation.AutomationProperties.SetName(b, s.Name); b.Click += (_, _) => _ = UseScene(s == SceneNow ? null : s); LScene.Children.Add(b);
         }
         var edit = Tiny("\uE70F", "編輯情境", () => { OpenSettings(); settings!.Go("情境"); }); edit.Margin = new(0, 1, 0, 6); LScene.Children.Add(edit);

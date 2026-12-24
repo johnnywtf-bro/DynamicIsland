@@ -42,7 +42,7 @@ public sealed class Tray : IDisposable
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(Check("開機自動啟動", AutoStart, SetAutoStart));
                 menu.Items.Add(Item("結束", quit));
-        icon = new Forms.NotifyIcon { Icon = Draw(), Text = "動態島", Visible = true, ContextMenuStrip = menu };
+        icon = new Forms.NotifyIcon { Icon = Draw(), Text = "動態島", Visible = !Settings.ReadOnly, ContextMenuStrip = menu };
         icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) win.Open(null); };
     }
 

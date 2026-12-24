@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using DynamicIsland.Services;
 using System.Windows.Media;
 
 namespace DynamicIsland;
@@ -18,7 +19,7 @@ public partial class IslandWindow
     }
     async Task MeasureSmooth(string dir)
     {
-        Directory.CreateDirectory(dir); var o = new List<string> { $"畫法 {System.Windows.Media.RenderOptions.ProcessRenderMode}，等級 {RenderCapability.Tier >> 16}" }; await Task.Delay(3500); FakePlus(); await Task.Delay(500); if (Environment.GetEnvironmentVariable("DI_COLD") != "1") { var w = Stopwatch.StartNew(); await WarmUp(); o.Add($"暖機 {w.ElapsedMilliseconds}ms，回到 {tab}"); await Task.Delay(300); }
+        Directory.CreateDirectory(dir); var o = new List<string> { $"畫法 {System.Windows.Media.RenderOptions.ProcessRenderMode}，等級 {RenderCapability.Tier >> 16}" }; if (Environment.GetEnvironmentVariable("DI_STYLE") is { Length: > 0 } look) UseStyle(look == "底圖" ? new() { Picture = Pictures.Add(@"C:\Windows\Web\Wallpaper\Windows\img0.jpg"), PictureDim = 35 } : StyleNamed(look)!); await Task.Delay(3500); FakePlus(); await Task.Delay(500); if (Environment.GetEnvironmentVariable("DI_COLD") != "1") { var w = Stopwatch.StartNew(); await WarmUp(); o.Add($"暖機 {w.ElapsedMilliseconds}ms，回到 {tab}"); await Task.Delay(300); }
         var sw = Stopwatch.StartNew(); var gaps = new List<double>(); double last = -1; TimeSpan seen = default; bool on = false;
         CompositionTarget.Rendering += (_, e) => { if (!on) return; var t = ((RenderingEventArgs)e).RenderingTime; if (t == seen) return; seen = t; double n = sw.Elapsed.TotalMilliseconds; if (last >= 0) gaps.Add(n - last); last = n; }; int frames = 0; TimeSpan seen2 = default; CompositionTarget.Rendering += (_, e) => { var t = ((RenderingEventArgs)e).RenderingTime; if (t != seen2) { seen2 = t; frames++; } };
         var sums = new List<(string, double, double, double, int)>();

@@ -85,6 +85,12 @@ static class SelfTest
             Check("提醒流程", rm.Check(now) == null && rm.Check(now.AddMinutes(20)) == "還有 10 分鐘" && rm.Check(now.AddMinutes(21)) == null && rm.Check(now.AddMinutes(30)) == "時間到了" && rm.At == now.AddMinutes(30).AddDays(1) && rm.Check(now.AddDays(1).AddHours(9)) == null && rm.At.DayOfWeek == DayOfWeek.Monday, rm.At.ToString("MM-dd HH:mm"));
             var once = new Reminder { At = now }; Check("錯過的提醒會補", once.Check(now.AddHours(3))!.StartsWith("錯過") && once.Done && once.Check(now.AddHours(4)) == null);
 
+            { // 舊版的設定要接得過來；自己存的風格和按鈕存得回來，恢復預設時也留著
+                Settings Read(string json) { File.WriteAllText(Settings.FilePath, json); var s2 = Settings.Load(); File.Delete(Settings.FilePath); return s2; } Settings.Load(); File.Delete(Settings.FilePath);
+                var was = Read("{\"Accent\":\"#FF6B9E\",\"Background\":\"#1B1030\",\"Opacity\":80,\"Bouncy\":false}"); Check("舊設定的樣子接得過來", was.Accent == "#FF6B9E" && was.Background == "#1B1030" && was.Opacity == 80 && was.Bounce == 0 && was.Round == 28); Check("舊設定有彈跳", Read("{\"Bouncy\":true}").Bounce == 50);
+                var odd = Read("{\"Font\":null,\"Picture\":\"C:\\\\x.jpg\",\"Styles\":null,\"Macros\":null,\"PillText\":null,\"Round\":-5}"); Check("手改壞的設定拉得回來", odd.Font == "" && odd.Picture == "" && odd.Styles.Count == 0 && odd.Macros.Count == 0 && odd.PillText == "" && odd.Round == 0);
+                was.Styles = [IslandStyle.Ready[3].Copy()]; was.Macros = [new() { Name = "讀書", Steps = [new() { Do = Act.Volume, Value = "20" }] }]; was.Save(); var kept = Settings.Load(); File.Delete(Settings.FilePath); Check("風格和按鈕存得回來", kept.Styles.Count == 1 && kept.Styles[0].Same(IslandStyle.Ready[3]) && kept.Styles[0].StyleName == "霓虹" && kept.Macros[0].Steps[0] is { Do: Act.Volume, Value: "20" }); kept.Reset(); Check("恢復預設時留著自己存的", kept.Styles.Count == 1 && kept.Macros.Count == 1 && kept.Same(IslandStyle.Ready[0]));
+            }
             var sv = Settings.Load(); File.Delete(Settings.FilePath); sv.Reminders = [rm]; sv.Shelf = ["a"]; sv.TabOrder = [Tab.Shelf]; sv.Save(); var ld = Settings.Load(); File.Delete(Settings.FilePath);
             Check("存檔再讀回來", ld.Reminders.Count == 1 && ld.Reminders[0].At == rm.At && ld.Reminders[0].Repeat == Repeat.Weekdays && ld.Shelf[0] == "a" && ld.TabOrder[0] == Tab.Shelf);
             var ps = new ProcessService(); ps.Sample(); ps.Sample(); var burn = Task.Run(() => { var t = Stopwatch.StartNew(); while (t.ElapsedMilliseconds < 1600) { } }); await Task.Delay(1500); var use = ps.Sample(); await burn;

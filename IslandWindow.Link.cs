@@ -45,7 +45,7 @@ public partial class IslandWindow
         if (!phone.Running)
         {
             var p = new DockPanel(); var go = new Button { Style = (Style)FindResource("Btn"), Background = (Brush)FindResource("CardHot"), Padding = new(18, 10, 18, 10), Margin = new(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Content = new TextBlock { Text = "開始", FontWeight = FontWeights.SemiBold, FontSize = 14 } }; go.Click += (_, _) => StartPhone(); DockPanel.SetDock(go, Dock.Right); p.Children.Add(go);
-            var s = new StackPanel(); s.Children.Add(Txt("和手機互傳檔案", 15, null, true)); s.Children.Add(Dim("手機掃一下 QR Code 就能傳，不用裝 App，也不用登入")); p.Children.Add(s); PPhone.Children.Add(new Border { Background = (Brush)FindResource("Card"), CornerRadius = new(14), Padding = new(14, 12, 12, 12), Child = p });
+            var s = new StackPanel(); s.Children.Add(Txt("和手機互傳檔案", 15, null, true)); s.Children.Add(Dim("手機掃一下 QR Code 就能傳，不用裝 App，也不用登入")); p.Children.Add(s); PPhone.Children.Add(new Border { Background = (Brush)FindResource("Card"), CornerRadius = Paint.R(14), Padding = new(14, 12, 12, 12), Child = p });
             if (phoneSay != "") PPhone.Children.Add(new TextBlock { Text = phoneSay, FontSize = 12.5, Foreground = Paint.Orange, Margin = new(4, 8, 0, 0) }); PPhone.Children.Add(Dim("手機連家裡的 Wi-Fi 就可以，電腦接網路線也行，只要是同一台分享器。第一次用時 Windows 會問要不要讓它連線，要按「允許」。", 10)); return;
         }
         var g = new Grid(); g.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new()); g.Children.Add(new Border { Width = 164, Height = 164, CornerRadius = new(14), Background = Brushes.White, Child = QrPicture(phone.Url, 164), VerticalAlignment = VerticalAlignment.Top });
@@ -86,7 +86,7 @@ public partial class IslandWindow
         {
             var p = new DockPanel(); var x = Tiny("\uE74D", "刪除", () => { try { if (notes.Remove(n)) { noteGone = n; noteSay = "刪掉了"; } else noteSay = "筆記檔剛被改過，已經重新讀取"; } catch (FileToolException e) { noteSay = e.Message; } FillNotes(); Refit(); }); DockPanel.SetDock(x, Dock.Right); p.Children.Add(x);
             var s = new StackPanel(); s.Children.Add(new TextBlock { Text = Cut(n.Text, 600), TextWrapping = TextWrapping.Wrap, MaxHeight = 76, TextTrimming = TextTrimming.CharacterEllipsis, LineHeight = 19 }); s.Children.Add(Txt(n.At.ToString(n.At.Year == DateTime.Now.Year ? "M/d ddd HH:mm" : "yyyy/M/d HH:mm"), 11.5, Paint.Dim)); p.Children.Add(s);
-            var b = new Button { Style = (Style)FindResource("Btn"), Background = (Brush)FindResource("Card"), Padding = new(12, 7, 6, 7), Margin = new(0, 0, 6, 6), Content = p, HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = "點一下複製" }; b.Click += (_, e) => { if (e.OriginalSource == b && clips.CopyBack(new(n.Text, null, DateTime.Now))) b.Background = Paint.Of("#1F4D2B"); }; LNote.Children.Add(b);
+            var b = new Button { Style = (Style)FindResource("Btn"), Background = (Brush)FindResource("Card"), Padding = new(12, 7, 6, 7), Margin = new(0, 0, 6, 6), Content = p, HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = "點一下複製" }; b.Click += (_, e) => { if (e.OriginalSource == b && clips.CopyBack(new(n.Text, null, DateTime.Now))) b.Background = Paint.Soft(Paint.Green); }; LNote.Children.Add(b);
         }
     }
 

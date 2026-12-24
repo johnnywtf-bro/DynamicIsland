@@ -57,7 +57,7 @@ public partial class IslandWindow : Window
             b.Click += (_, _) => Select(lastIn.TryGetValue(g, out var l) && !cfg.HiddenTabs.Contains(l) ? l : g.Pages.First(p => !cfg.HiddenTabs.Contains(p))); tabButtons[g] = b;
         }
         ArrangeTabs(); Select(VisibleTabs()[0]);
-        demo = Environment.GetCommandLineArgs().Contains("--shots");
+        demo = Environment.GetCommandLineArgs().Contains("--shots"); away = demo && !(Environment.GetEnvironmentVariable("DI_SMOOTH") == "1" && Environment.GetEnvironmentVariable("DI_SHORT") == "2"); // 只有要和真的螢幕比對時才留在畫面上
 
         Island.SizeChanged += (_, _) => Shape();
         Island.MouseEnter += (_, _) => { Hover(true); Warm(); }; Island.MouseLeave += (_, _) => { Hover(false); Cool(); }; still.Tick += (_, _) => { still.Stop(); if (look != Look.Full && warm == null && !rec.Running && longEnd == null) Native.FullSpeed(false); };
@@ -147,17 +147,17 @@ public partial class IslandWindow : Window
 
     void Place()
     {
-        double k = cfg.Scale / 100; Root.LayoutTransform = new ScaleTransform(k, k); Width = 580 * k; Height = (440 + cfg.TopGap) * k;
+        double k = cfg.Scale / 100; Root.LayoutTransform = new ScaleTransform(k, k); Width = 580 * k; Height = (440 + cfg.TopGap + Halo.Reach(cfg)) * k;
         Island.Margin = new(0, cfg.TopGap, 0, 0);
         double room = Math.Max(0, (SystemParameters.PrimaryScreenWidth - 200 * k) / 2);
         cfg.OffsetX = Math.Clamp(cfg.OffsetX, -room, room);
-        Left = (SystemParameters.PrimaryScreenWidth - Width) / 2 + cfg.OffsetX; Top = SystemParameters.WorkArea.Top;
+        Left = (SystemParameters.PrimaryScreenWidth - Width) / 2 + cfg.OffsetX; Top = SystemParameters.WorkArea.Top; if (away) { Left -= 9000; if (settings != null) settings.Left = Left - 700; } // 測試時搬到看不到的地方，不要擋住使用者的畫面
     }
 
     void Shape()
     {
-        double w = Island.ActualWidth, h = Island.ActualHeight, r = Math.Min(h / 2, 28); if (w < 3 || h < 3) return;
-        if (Island.CornerRadius.TopLeft != r) Island.CornerRadius = new(r); Body.Clip = new RectangleGeometry(new(0, 0, w - 2, h - 2), r - 1, r - 1);
+        double w = Island.ActualWidth, h = Island.ActualHeight, r = Math.Min(h / 2, cfg.Round), t = cfg.EdgeWidth; if (w < 3 || h < 3 || w <= 2 * t || h <= 2 * t) return;
+        if (Island.CornerRadius.TopLeft != r) Island.CornerRadius = new(r); Body.Clip = new RectangleGeometry(new(0, 0, w - 2 * t, h - 2 * t), Math.Max(0, r - t), Math.Max(0, r - t)); Glow.Around(new((ActualWidth / (cfg.Scale / 100) - w) / 2, cfg.TopGap, w, h), r);
     }
 
     double dragFrom, offsetFrom;
@@ -170,7 +170,7 @@ public partial class IslandWindow : Window
 
     public void ApplySettings()
     {
-        Place(); Theme(); ArrangeTabs(); FillPresets(); FillScenes();
+        Place(); Theme(); ArrangeTabs(); FillPresets(); FillScenes(); FillMacros();
         if (!VisibleTabs().Contains(tab)) Select(VisibleTabs()[0]); else Select(tab);
         if (look is not (Look.Full or Look.Banner)) Settle(); Refresh();
     }
@@ -200,8 +200,8 @@ public partial class IslandWindow : Window
         if (next == Look.Full) { Full.Height = fullHeight = h - 2; Full.IsHitTestVisible = true; Full.Visibility = Visibility.Visible; Hold(); UpdateLayout(); } // 先排好版再開始動
         else { warm = null; if (next != was) Hold(); }
         bool grow = h > Island.ActualHeight;
-        var ease = grow ? (IEasingFunction)new BackEase { Amplitude = cfg.Bouncy ? .28 : 0, EasingMode = EasingMode.EaseOut } : new CubicEase { EasingMode = EasingMode.EaseOut };
-        var time = TimeSpan.FromMilliseconds(grow ? 360 : 260);
+        var ease = grow ? (IEasingFunction)new BackEase { Amplitude = cfg.Bounce * .0056, EasingMode = EasingMode.EaseOut } : new CubicEase { EasingMode = EasingMode.EaseOut };
+        var time = Pace(grow ? 360 : 260);
         Island.BeginAnimation(WidthProperty, new DoubleAnimation(w, time) { EasingFunction = ease });
         Island.BeginAnimation(HeightProperty, new DoubleAnimation(h, time) { EasingFunction = ease });
         Island.BeginAnimation(OpacityProperty, new DoubleAnimation(next == Look.Hidden ? 0 : next == Look.Mini ? .82 : 1, time));
@@ -225,11 +225,11 @@ public partial class IslandWindow : Window
     }
     void Refit() { if (look == Look.Full && Math.Abs(PageHeight() - 2 - fullHeight) > 2) Show(Look.Full); }
 
-    static readonly HashSet<FrameworkElement> shown = [];
+    static readonly HashSet<FrameworkElement> shown = []; static double rush = 1;
     static void Layer(FrameworkElement e, bool on)
     {
         if (on) { shown.Add(e); e.Visibility = Visibility.Visible; } else shown.Remove(e);
-        var a = new DoubleAnimation(on ? 1 : 0, TimeSpan.FromMilliseconds(on ? 220 : 110)) { BeginTime = TimeSpan.FromMilliseconds(on ? 90 : 0) };
+        var a = new DoubleAnimation(on ? 1 : 0, TimeSpan.FromMilliseconds((on ? 220 : 110) / rush)) { BeginTime = TimeSpan.FromMilliseconds(on ? 90 / rush : 0) };
         if (!on) a.Completed += (_, _) => { if (!shown.Contains(e) && e.Opacity < .05) e.Visibility = Visibility.Collapsed; }; // 淡出到一半又被叫回來就別藏，不然會展開成空的
         e.BeginAnimation(OpacityProperty, a);
     }
@@ -310,13 +310,13 @@ public partial class IslandWindow : Window
     }
     void ShowPop(Pop p)
     {
-        pop = p; BIcon.Text = p.Icon; BBadge.Background = p.Alert || p.Do != null ? p.Color : Tint(p.Color); BTitle.Text = OneLine(p.Title); BText.Text = OneLine(p.Text);
-        Island.BorderBrush = p.Alert ? p.Color : Edge;
-        Show(Look.Banner); popTimer.Interval = TimeSpan.FromSeconds(p.Seconds); popTimer.Start();
+        pop = p; BIcon.Text = p.Icon; BBadge.Background = p.Alert || p.Do != null ? Paint.Now(p.Color) : Tint(p.Color); BIcon.Foreground = Paint.Over(BBadge.Background); BTitle.Text = OneLine(p.Title); BText.Text = OneLine(p.Text);
+        Island.BorderBrush = p.Alert ? p.Color : Paint.Edge;
+        Show(Look.Banner); PopEffect(p.Color); popTimer.Interval = TimeSpan.FromSeconds(p.Seconds); popTimer.Start();
     }
 
     // ───────── 每秒更新 ─────────
-    string? realPop;
+    string? realPop; bool away;
     void Tick()
     {
         ticks++;
@@ -331,12 +331,11 @@ public partial class IslandWindow : Window
 
     void Refresh() { if (look is Look.Compact or Look.Mini) { var w = compactWidth; RefreshCompact(); if (w != compactWidth) Show(look); } else if (look == Look.Full && !Moving) RefreshPage(); }
 
-    static readonly Brush Edge = Paint.Of("#26FFFFFF");
     double compactWidth = 190, idleWidth = 0;
     void RefreshCompact()
     {
-        if (look != Look.Banner && pop == null && Island.BorderBrush != Edge) Island.BorderBrush = Edge; // 沒變就不要重設，不然每秒都會重畫整個視窗
-        string icon, text, right; Brush color; bool music = false; double width;
+        if (look != Look.Banner && pop == null && Island.BorderBrush != Paint.Edge) Island.BorderBrush = Paint.Edge; // 沒變就不要重設，不然每秒都會重畫整個視窗
+        string icon, text, right; Brush color; bool music = false, bare = false; double width;
         var g = games.Current; var d = downloads.Items.FirstOrDefault();
         string temp = sys.GpuTemp >= 0 ? $"{sys.GpuTemp:0}°" : "", rate = g != null && fps.Get(GamePid(g)) is > 0 and var f ? $"{f} FPS" : "";
         if (rec.Running || rec.Saving) (icon, text, right, color, width) = ("\uE7C8", rec.Saving ? "存檔中…" : rec.Preparing ? "準備中…" : "錄影中", rec.Saving || rec.Preparing ? "" : Clock(rec.Elapsed), Paint.Red, 180);
@@ -350,14 +349,14 @@ public partial class IslandWindow : Window
         else if (g != null) (icon, text, right, color, width) = ("\uE7FC", g.Name, Join(rate, Clock(DateTime.Now - g.Since)), Paint.Orange, 270);
         else
         {
-            var parts = cfg.IdleItems.Select(Idle).Where(s => s != "").ToList(); if (parts.Count == 0) parts.Add(Idle("Time")); var scene = SceneNow; if (scene != null) parts.Insert(0, Cut(scene.Name, 8));
-            (icon, text, right, color) = (scene?.Icon ?? "\uE9D9", parts[0], Join(parts.Skip(1).ToArray()), scene != null ? Paint.Purple : Paint.Cyan);
+            var parts = cfg.PillCustom ? PillParts(cfg.PillText) : cfg.IdleItems.Select(Idle).Where(s => s != "").ToList(); if (parts.Count == 0) parts.Add(Idle("Time")); var scene = SceneNow; if (scene != null) parts.Insert(0, Cut(scene.Name, 8));
+            (icon, text, right, color) = (scene?.Icon ?? (cfg.PillIcon is "" or "none" ? "\uE9D9" : cfg.PillIcon), parts[0], Join(parts.Skip(1).ToArray()), scene != null ? Paint.Purple : Paint.Cyan);
             // 數字每秒都在變，寬度差很多才跟著改，不然膠囊會一直抖
-            double need = 66 + Paint.Text(text, 12.5, Paint.Ink, this).Width + (right == "" ? 0 : Paint.Text(right, 12, Paint.Ink, this).Width + 14);
+            bare = cfg.PillIcon == "none" && scene == null; double need = (bare ? 40 : 66) + Paint.Text(text, 12.5, Paint.Ink, this).Width + (right == "" ? 0 : Paint.Text(right, 12, Paint.Ink, this).Width + 14);
             width = idleWidth = need > idleWidth || idleWidth - need > 30 ? Math.Clamp(Math.Ceiling(need / 10) * 10, 100, 470) : idleWidth;
         }
 
-        CIcon.Text = icon; CIcon.Foreground = rec.Running ? Paint.Red : Tint(color); CText.Text = text; CRight.Text = right; compactWidth = width;
+        CLeft.Visibility = bare ? Visibility.Collapsed : Visibility.Visible; CIcon.Text = icon; CIcon.Foreground = rec.Running ? Paint.Red : Tint(color); CText.Text = text; CRight.Text = right; compactWidth = width;
         bool cover = music && Cover() != null; CCover.Visibility = cover ? Visibility.Visible : Visibility.Collapsed; CIcon.Visibility = cover ? Visibility.Collapsed : Visibility.Visible;
         CBars.Visibility = music ? Visibility.Visible : Visibility.Collapsed; CRight.Visibility = music ? Visibility.Collapsed : Visibility.Visible;
         if (music && look == Look.Compact) bars.Start(); else bars.Stop();
@@ -416,8 +415,8 @@ public partial class IslandWindow : Window
     }
 
     // ───────── 清單 ─────────
-    TextBlock Txt(string s, double size = 13, Brush? b = null, bool bold = false) => new() { Text = s, FontSize = size, Foreground = b ?? Paint.Ink, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis };
-    Border Card(UIElement child, double top = 0) => new() { Background = (Brush)FindResource("Card"), CornerRadius = new(12), Padding = new(12, 8, 12, 8), Margin = new(0, top, 6, 6), Child = child };
+    TextBlock Txt(string s, double size = 13, Brush? b = null, bool bold = false) => new() { Text = s, FontSize = size, Foreground = b ?? Paint.Ink, FontWeight = bold ? FontWeights.SemiBold : Paint.Weight, TextTrimming = TextTrimming.CharacterEllipsis };
+    Border Card(UIElement child, double top = 0) => new() { Background = (Brush)FindResource("Card"), CornerRadius = Paint.R(12), Padding = new(12, 8, 12, 8), Margin = new(0, top, 6, 6), Child = child };
     static void Empty(Panel p, string s) => p.Children.Add(new TextBlock { Text = s, Foreground = Paint.Dim, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new(20, 40, 20, 0) });
 
     void FillNotices()
@@ -480,7 +479,7 @@ public partial class IslandWindow : Window
             row.Children.Add(c.Image != null ? new Image { Source = c.Image, MaxHeight = 64, HorizontalAlignment = HorizontalAlignment.Left }
                 : new TextBlock { Text = color is { } v ? $"{c.Text!.Trim()}　{(c.Text.Trim().StartsWith('#') ? ClipKind.Rgb(v) : ClipKind.Hex(v))}" : c.Text!.Length > 300 ? c.Text[..300] : c.Text, FontSize = 12.5, Foreground = Paint.Ink, TextWrapping = TextWrapping.Wrap, MaxHeight = 36, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
             var b = new Button { Style = (Style)FindResource("Btn"), Background = (Brush)FindResource("Card"), Padding = new(12, 6, 6, 6), Margin = new(0, 0, 6, 6), MinHeight = 40, Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-            b.Click += (_, e) => { if (e.OriginalSource == b && clips.CopyBack(c)) b.Background = Paint.Of("#1F4D2B"); };
+            b.Click += (_, e) => { if (e.OriginalSource == b && clips.CopyBack(c)) b.Background = Paint.Soft(Paint.Green); };
             LClip.Children.Add(b);
         }
     }
@@ -520,7 +519,7 @@ public partial class IslandWindow : Window
     TextBlock Bubble(string s, bool me)
     {
         var t = new TextBlock { Text = s, TextWrapping = TextWrapping.Wrap, FontSize = 13, LineHeight = 20, Foreground = Paint.Ink };
-        LAi.Children.Add(new Border { Child = t, Background = me ? Paint.Of("#4B3A6B") : (Brush)FindResource("Card"), CornerRadius = new(14), Padding = new(12, 7, 12, 7), MaxWidth = 370, Margin = new(0, 0, 6, 8), HorizontalAlignment = me ? HorizontalAlignment.Right : HorizontalAlignment.Left });
+        LAi.Children.Add(new Border { Child = t, Background = me ? Paint.Soft(Paint.Purple) : (Brush)FindResource("Card"), CornerRadius = Paint.R(14), Padding = new(12, 7, 12, 7), MaxWidth = 370, Margin = new(0, 0, 6, 8), HorizontalAlignment = me ? HorizontalAlignment.Right : HorizontalAlignment.Left });
         if (LAi.Children.Count > 40) LAi.Children.RemoveAt(0);
         AScroll.ScrollToEnd(); return t;
     }
@@ -564,13 +563,14 @@ public partial class IslandWindow : Window
     public async Task TakeShots(string dir)
     {
         if (Environment.GetEnvironmentVariable("DI_SMOOTH") == "1") { await MeasureSmooth(dir); return; }
-        Directory.CreateDirectory(dir); if (Environment.GetEnvironmentVariable("DI_PART") == "set") { cfg.IdleItems = ["Time", "Weather", "Cpu"]; await Task.Delay(500); OpenSettings(); await settings!.Shots(dir); return; }
-        await Task.Delay(4000);
         void Save(string name)
         {
             UpdateLayout(); var dpi = 2.0; var rt = new RenderTargetBitmap((int)(ActualWidth * dpi), (int)(ActualHeight * dpi), 96 * dpi, 96 * dpi, PixelFormats.Pbgra32); rt.Render((Visual)Content);
             var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rt)); using var f = File.Create(Path.Combine(dir, name + ".png")); enc.Save(f);
         }
+        Directory.CreateDirectory(dir); if (Environment.GetEnvironmentVariable("DI_PART") == "style") { await Task.Delay(1500); await ShotsStyle(Save, dir); return; }
+        if (Environment.GetEnvironmentVariable("DI_PART") == "set") { cfg.IdleItems = ["Time", "Weather", "Cpu"]; await Task.Delay(500); OpenSettings(); await settings!.Shots(dir); return; }
+        await Task.Delay(4000);
         Save("compact");
         media.Current = new("測試歌曲 名稱有點長的那種 Night Drive", "某位歌手", true, null, TimeSpan.FromSeconds(83), TimeSpan.FromSeconds(214), DateTimeOffset.Now);
         Refresh(); await Task.Delay(600); Save("compact-music"); 

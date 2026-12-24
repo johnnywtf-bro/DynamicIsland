@@ -48,7 +48,7 @@ public partial class App : Application
 
         Settings.ReadOnly = e.Args is ["--shots", _];
         var cfg = Settings.Load(); if (Settings.ReadOnly) cfg = new();
-        win = new IslandWindow(cfg, stop.Token);
+        Controls.Paint.Use(Services.Shade.Make(cfg), cfg, true); win = new IslandWindow(cfg, stop.Token);
         tray = new Tray(cfg, win, () => Quit("右下角選單"));
         win.Show(); SessionEnding += (_, _) => { Log.Write("結束：Windows 關機或登出"); win.CleanUp(); }; // 關機、登出前把設定、紀錄和錄到一半的影片存好
         if (!Settings.ReadOnly) { Listen("DynamicIsland.open", () => win.Open(null)); Listen("DynamicIsland.quit", () => Quit("更新程式")); }

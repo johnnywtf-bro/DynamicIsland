@@ -4,20 +4,21 @@
         Title="動態島" Width="580" Height="460" WindowStyle="None" AllowsTransparency="True" Background="{x:Null}"
         Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
         SnapsToDevicePixels="True"
-        FontFamily="{StaticResource Ui}" FontSize="13" Foreground="{StaticResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+        FontFamily="{DynamicResource Ui}" FontSize="13" Foreground="{DynamicResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Grid x:Name="Root">
+    <c:Halo x:Name="Glow" Opacity="{Binding Opacity, ElementName=Island}"/>
     <Border x:Name="Island" AllowDrop="True" Background="#FF0A0A0C" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="18"
             HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" Width="190" Height="36">
       <Grid x:Name="Body">
 
         <!-- 收起來：左圖示、中間文字、右數字 -->
         <DockPanel x:Name="Compact" Margin="8,0,12,0" LastChildFill="True">
-          <Grid DockPanel.Dock="Left" Width="22" Height="22" VerticalAlignment="Center">
+          <Grid x:Name="CLeft" DockPanel.Dock="Left" Width="22" Height="22" VerticalAlignment="Center">
             <TextBlock x:Name="CIcon" FontFamily="{StaticResource Ico}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             <Border x:Name="CCover" CornerRadius="6" Visibility="Collapsed"/>
           </Grid>
           <c:Bars x:Name="CBars" DockPanel.Dock="Right" Width="18" Height="14" Margin="8,0,2,0" VerticalAlignment="Center" Visibility="Collapsed"/>
-          <TextBlock x:Name="CRight" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12" Margin="8,0,2,0" Foreground="{StaticResource Dim}"/>
+          <TextBlock x:Name="CRight" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12" Margin="8,0,2,0" Foreground="{DynamicResource Dim}"/>
           <TextBlock x:Name="CText" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5" Margin="7,0,0,0" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
 
@@ -26,10 +27,10 @@
           <Border x:Name="BBadge" DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="18" VerticalAlignment="Center">
             <TextBlock x:Name="BIcon" FontFamily="{StaticResource Ico}" FontSize="17" Foreground="#0A0A0C" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
-          <Button x:Name="BAct" DockPanel.Dock="Right" Style="{StaticResource Btn}" Background="{StaticResource CardHot}" Padding="13,7" Margin="10,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5"/>
+          <Button x:Name="BAct" DockPanel.Dock="Right" Style="{StaticResource Btn}" Background="{DynamicResource CardHot}" Padding="13,7" Margin="10,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5"/>
           <StackPanel VerticalAlignment="Center" Margin="12,0,0,0">
             <TextBlock x:Name="BTitle" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis"/>
-            <TextBlock x:Name="BText" FontSize="12" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+            <TextBlock x:Name="BText" FontSize="12" Foreground="{DynamicResource Dim}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
           </StackPanel>
         </DockPanel>
 
@@ -37,7 +38,7 @@
         <Grid x:Name="Full" Width="500" Opacity="0" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Background="Transparent">
           <Grid.RowDefinitions><RowDefinition Height="50"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
           <DockPanel Margin="14,4,14,0">
-            <Button x:Name="Gear" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE713;" Foreground="{StaticResource Dim}" ToolTip="設定"/>
+            <Button x:Name="Gear" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE713;" Foreground="{DynamicResource Dim}" ToolTip="設定"/>
             <StackPanel x:Name="Tabs" Orientation="Horizontal" VerticalAlignment="Center"/>
           </DockPanel>
 
@@ -48,12 +49,12 @@
               <UniformGrid Columns="4" Height="104">
                 <c:Ring x:Name="RCpu" Label="CPU"/><c:Ring x:Name="RGpu" Label="GPU"/><c:Ring x:Name="RRam" Label="記憶體"/><c:Ring x:Name="RTemp" Label="GPU 溫度"/>
               </UniformGrid>
-              <Border Background="{StaticResource Card}" CornerRadius="14" Padding="14,10" Margin="0,8,0,0">
+              <Border Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="14,10" Margin="0,8,0,0">
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                   <StackPanel>
                     <TextBlock x:Name="NPing" FontWeight="SemiBold" FontSize="14"/>
-                    <TextBlock x:Name="NLoss" FontSize="11.5" Foreground="{StaticResource Dim}" Margin="0,2,0,0"/>
+                    <TextBlock x:Name="NLoss" FontSize="11.5" Foreground="{DynamicResource Dim}" Margin="0,2,0,0"/>
                   </StackPanel>
                   <c:PingBars x:Name="NBars" Grid.Column="1" Height="30" Margin="4,0,16,0" VerticalAlignment="Center"/>
                   <StackPanel Grid.Column="2" MinWidth="96">
@@ -66,7 +67,7 @@
 
             <!-- 控制 -->
             <ScrollViewer x:Name="PControl" VerticalScrollBarVisibility="Auto" MaxHeight="330"><StackPanel>
-              <Border Background="{StaticResource Card}" CornerRadius="14" Padding="8,6">
+              <Border Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="8,6">
                 <StackPanel>
                   <DockPanel>
                     <Button x:Name="VMute" DockPanel.Dock="Left" Style="{StaticResource IconBtn}"/>
@@ -82,13 +83,14 @@
                 </StackPanel>
               </Border>
               <WrapPanel x:Name="LScene" Margin="0,8,0,-4"/>
+              <WrapPanel x:Name="LMacro" Margin="0,4,0,-4" Visibility="Collapsed"/>
               <UniformGrid x:Name="LQuick" Columns="5" Margin="-3,6,-3,0"/>
               <UniformGrid x:Name="LShort" Columns="6" Margin="-3,4,-3,0"/>
             </StackPanel></ScrollViewer>
 
             <!-- 音量 -->
             <StackPanel x:Name="PMixer">
-              <Border Background="{StaticResource Card}" CornerRadius="14" Padding="8,7">
+              <Border Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="8,7">
                 <DockPanel>
                   <Button x:Name="XMute" DockPanel.Dock="Left" Style="{StaticResource IconBtn}"/>
                   <TextBlock DockPanel.Dock="Left" Text="主音量" FontWeight="SemiBold" Width="66" VerticalAlignment="Center" Margin="4,0,0,0"/>
@@ -101,11 +103,11 @@
 
             <!-- 網路紀錄 -->
             <DockPanel x:Name="PNet">
-              <Border DockPanel.Dock="Top" Background="{StaticResource Card}" CornerRadius="14" Padding="14,10">
+              <Border DockPanel.Dock="Top" Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="14,10">
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="160"/></Grid.ColumnDefinitions>
                   <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="HTitle" FontSize="15" FontWeight="SemiBold"/><TextBlock x:Name="HInfo" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,3,0,0" TextWrapping="Wrap"/><TextBlock x:Name="HSum" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,3,8,0" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="HTitle" FontSize="15" FontWeight="SemiBold"/><TextBlock x:Name="HInfo" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,3,0,0" TextWrapping="Wrap"/><TextBlock x:Name="HSum" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,3,8,0" TextWrapping="Wrap"/>
                   </StackPanel>
                   <c:WeekBars x:Name="HBars" Floor="3" Grid.Column="1" Height="58"/>
                 </Grid>
@@ -113,7 +115,7 @@
               <DockPanel x:Name="NTools" DockPanel.Dock="Top" Margin="2,6,0,4">
                 <Button x:Name="NClear" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="10,3" Content="清除" FontSize="12"/>
                 <Button x:Name="NCopy" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="10,3" Content="複製紀錄" FontSize="12" ToolTip="可以貼給網路公司的客服看"/>
-                <TextBlock Text="斷線紀錄，保留 60 天" FontSize="12" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                <TextBlock Text="斷線紀錄，保留 60 天" FontSize="12" Foreground="{DynamicResource Dim}" VerticalAlignment="Center"/>
               </DockPanel>
               <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="LNet"/></ScrollViewer>
             </DockPanel>
@@ -123,12 +125,12 @@
 
             <!-- 筆記 -->
             <DockPanel x:Name="PNote">
-              <Border x:Name="QBox" DockPanel.Dock="Top" Background="{StaticResource Card}" CornerRadius="16" Padding="12,3,6,3">
+              <Border x:Name="QBox" DockPanel.Dock="Top" Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="12,3,6,3">
                 <DockPanel>
                   <Button x:Name="QAdd" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE710;" ToolTip="存起來" VerticalAlignment="Top"/>
                   <Grid>
-                    <TextBlock x:Name="QHint" Text="記一行，按 Enter 就存好" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
-                    <TextBox x:Name="QInput" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" VerticalAlignment="Center" Padding="0,5" FontSize="14" MaxLength="5000" TextWrapping="Wrap" MaxHeight="96" VerticalScrollBarVisibility="Auto" ToolTip="Shift+Enter 換行"/>
+                    <TextBlock x:Name="QHint" Text="記一行，按 Enter 就存好" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="QInput" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" VerticalAlignment="Center" Padding="0,5" FontSize="14" MaxLength="5000" TextWrapping="Wrap" MaxHeight="96" VerticalScrollBarVisibility="Auto" ToolTip="Shift+Enter 換行"/>
                   </Grid>
                 </DockPanel>
               </Border>
@@ -138,12 +140,12 @@
 
             <!-- 搜尋 -->
             <DockPanel x:Name="PSearch">
-              <Border DockPanel.Dock="Top" Background="{StaticResource Card}" CornerRadius="16" Padding="12,3,8,3" Margin="0,0,0,8">
+              <Border DockPanel.Dock="Top" Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="12,3,8,3" Margin="0,0,0,8">
                 <DockPanel>
-                  <TextBlock Text="&#xE721;" FontFamily="{StaticResource Ico}" FontSize="15" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBlock Text="&#xE721;" FontFamily="{StaticResource Ico}" FontSize="15" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                   <Grid>
-                    <TextBlock x:Name="SHint" Text="找程式、檔案，或直接打算式" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
-                    <TextBox x:Name="SInput" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" VerticalAlignment="Center" Padding="0,5" FontSize="14" MaxLength="200"/>
+                    <TextBlock x:Name="SHint" Text="找程式、檔案，或直接打算式" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="SInput" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" VerticalAlignment="Center" Padding="0,5" FontSize="14" MaxLength="200"/>
                   </Grid>
                 </DockPanel>
               </Border>
@@ -156,15 +158,15 @@
               <c:Ring x:Name="TDial" Radius="66" Height="150" VerticalAlignment="Top"/>
               <StackPanel Grid.Column="1" Margin="12,6,0,0">
                 <TextBlock x:Name="TLabel" FontSize="16" FontWeight="SemiBold"/>
-                <TextBlock x:Name="TInfo" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,2,0,8"/>
+                <TextBlock x:Name="TInfo" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,2,0,8"/>
                 <WrapPanel x:Name="LPreset"/>
                 <Button x:Name="TFocus" Style="{StaticResource Btn}" Padding="0,2" Margin="0,0,0,4" FontSize="12" HorizontalAlignment="Left" ToolTip="番茄鐘進行時先收著一般通知，看影片或玩遊戲會提醒你"/>
                 <StackPanel x:Name="TButtons" Orientation="Horizontal">
-                  <Button x:Name="TPlay" Style="{StaticResource IconBtn}" FontSize="20" Width="48" Height="40" Background="{StaticResource Card}"/>
-                  <Button x:Name="TAdd" Style="{StaticResource Btn}" Content="＋1 分" Height="40" Padding="14,0" Margin="8,0" Background="{StaticResource Card}"/>
-                  <Button x:Name="TStop" Style="{StaticResource IconBtn}" Content="&#xE711;" Width="48" Height="40" Background="{StaticResource Card}" ToolTip="取消計時"/>
+                  <Button x:Name="TPlay" Style="{StaticResource IconBtn}" FontSize="20" Width="48" Height="40" Background="{DynamicResource Card}"/>
+                  <Button x:Name="TAdd" Style="{StaticResource Btn}" Content="＋1 分" Height="40" Padding="14,0" Margin="8,0" Background="{DynamicResource Card}"/>
+                  <Button x:Name="TStop" Style="{StaticResource IconBtn}" Content="&#xE711;" Width="48" Height="40" Background="{DynamicResource Card}" ToolTip="取消計時"/>
                 </StackPanel>
-                <DockPanel Margin="0,8,0,0"><c:WeekBars x:Name="SFocusBars" DockPanel.Dock="Right" Width="150" Height="48"/><TextBlock x:Name="SFocus" FontSize="12" Foreground="{StaticResource Dim}" VerticalAlignment="Center" LineHeight="18"/></DockPanel>
+                <DockPanel Margin="0,8,0,0"><c:WeekBars x:Name="SFocusBars" DockPanel.Dock="Right" Width="150" Height="48"/><TextBlock x:Name="SFocus" FontSize="12" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" LineHeight="18"/></DockPanel>
               </StackPanel>
             </Grid>
 
@@ -172,8 +174,8 @@
             <DockPanel x:Name="PShelf">
               <DockPanel DockPanel.Dock="Top" Margin="2,0,0,4">
                 <Button x:Name="FClear" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="10,3" Content="全部清除" FontSize="12" ToolTip="只清掉清單，原本的檔案不會動"/>
-                <Border x:Name="FAll" DockPanel.Dock="Right" Background="{StaticResource Card}" CornerRadius="10" Padding="10,3" Cursor="Hand" ToolTip="按住拖出去，一次拿走全部"><TextBlock Text="全部拖走" FontSize="12"/></Border>
-                <TextBlock x:Name="FInfo" FontSize="12" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                <Border x:Name="FAll" DockPanel.Dock="Right" Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="10,3" Cursor="Hand" ToolTip="按住拖出去，一次拿走全部"><TextBlock Text="全部拖走" FontSize="12"/></Border>
+                <TextBlock x:Name="FInfo" FontSize="12" Foreground="{DynamicResource Dim}" VerticalAlignment="Center"/>
               </DockPanel>
               <WrapPanel x:Name="FTools" DockPanel.Dock="Top" Margin="2,0,0,2"/>
               <ScrollViewer VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="LShelf"/></ScrollViewer>
@@ -181,26 +183,26 @@
 
             <!-- 最吃資源的程式 -->
             <DockPanel x:Name="PProcs">
-              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6"><TextBlock x:Name="GTotal" DockPanel.Dock="Right" FontSize="12" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,8,0"/><StackPanel x:Name="LSort" Orientation="Horizontal"/></DockPanel>
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6"><TextBlock x:Name="GTotal" DockPanel.Dock="Right" FontSize="12" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="0,0,8,0"/><StackPanel x:Name="LSort" Orientation="Horizontal"/></DockPanel>
               <StackPanel x:Name="LProcs"/>
             </DockPanel>
 
             <!-- 今天：日期、天氣、待辦 -->
             <DockPanel x:Name="PToday">
-              <Border DockPanel.Dock="Top" Background="{StaticResource Card}" CornerRadius="14" Padding="14,9">
+              <Border DockPanel.Dock="Top" Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="14,9">
                 <DockPanel>
-                  <StackPanel DockPanel.Dock="Left"><TextBlock x:Name="DDate" FontSize="15" FontWeight="SemiBold"/><TextBlock x:Name="DWeek" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,2,0,0"/></StackPanel>
+                  <StackPanel DockPanel.Dock="Left"><TextBlock x:Name="DDate" FontSize="15" FontWeight="SemiBold"/><TextBlock x:Name="DWeek" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,2,0,0"/></StackPanel>
                   <TextBlock x:Name="WIcon" DockPanel.Dock="Right" FontSize="27" FontFamily="Segoe UI Emoji" Foreground="#FFD60A" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                  <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock x:Name="WTemp" FontSize="15" FontWeight="SemiBold" TextAlignment="Right"/><TextBlock x:Name="WInfo" FontSize="12" Foreground="{StaticResource Dim}" TextAlignment="Right" Margin="0,2,0,0" TextWrapping="Wrap" MaxWidth="250"/></StackPanel>
+                  <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock x:Name="WTemp" FontSize="15" FontWeight="SemiBold" TextAlignment="Right"/><TextBlock x:Name="WInfo" FontSize="12" Foreground="{DynamicResource Dim}" TextAlignment="Right" Margin="0,2,0,0" TextWrapping="Wrap" MaxWidth="250"/></StackPanel>
                 </DockPanel>
               </Border>
-              <Border DockPanel.Dock="Bottom" Background="{StaticResource Card}" CornerRadius="18" Padding="10,3,6,6" Margin="0,6,0,0">
+              <Border DockPanel.Dock="Bottom" Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="10,3,6,6" Margin="0,6,0,0">
                 <StackPanel>
                   <DockPanel>
                     <Button x:Name="RAdd" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE710;" ToolTip="加入"/>
                     <Grid>
-                      <TextBlock x:Name="RHint" Text="買牛奶，或：明天下午三點 交作業" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-                      <TextBox x:Name="RInput" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" VerticalAlignment="Center" Padding="2,4" FontSize="13.5" MaxLength="200"/>
+                      <TextBlock x:Name="RHint" Text="買牛奶，或：明天下午三點 交作業" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+                      <TextBox x:Name="RInput" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" VerticalAlignment="Center" Padding="2,4" FontSize="13.5" MaxLength="200"/>
                     </Grid>
                   </DockPanel>
                   <WrapPanel x:Name="RRow" Margin="0,2,0,0"/>
@@ -213,18 +215,18 @@
             <Grid x:Name="PMusic">
               <Grid x:Name="MBox">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <Border x:Name="MCover" Width="112" Height="112" CornerRadius="16" VerticalAlignment="Top" Background="{StaticResource Card}">
+                <Border x:Name="MCover" Width="112" Height="112" CornerRadius="{DynamicResource R14}" VerticalAlignment="Top" Background="{DynamicResource Card}">
                   <TextBlock x:Name="MNote" Text="&#xE8D6;" FontFamily="{StaticResource Ico}" FontSize="34" Foreground="#FF6B9E" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <StackPanel Grid.Column="1" Margin="16,2,0,0">
                   <TextBlock x:Name="MTitle" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock x:Name="MArtist" Foreground="{StaticResource Dim}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                  <TextBlock x:Name="MArtist" Foreground="{DynamicResource Dim}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                   <Grid x:Name="MTime" Margin="0,10,0,0">
-                    <Border Height="5" CornerRadius="2.5" Background="{StaticResource CardHot}" VerticalAlignment="Top">
+                    <Border Height="5" CornerRadius="2.5" Background="{DynamicResource CardHot}" VerticalAlignment="Top">
                       <Border x:Name="MBar" CornerRadius="2.5" Background="#FF6B9E" HorizontalAlignment="Left" Width="0"/>
                     </Border>
-                    <TextBlock x:Name="MPos" FontSize="11" Foreground="{StaticResource Dim}" Margin="0,8,0,0"/>
-                    <TextBlock x:Name="MLen" FontSize="11" Foreground="{StaticResource Dim}" Margin="0,8,0,0" HorizontalAlignment="Right"/>
+                    <TextBlock x:Name="MPos" FontSize="11" Foreground="{DynamicResource Dim}" Margin="0,8,0,0"/>
+                    <TextBlock x:Name="MLen" FontSize="11" Foreground="{DynamicResource Dim}" Margin="0,8,0,0" HorizontalAlignment="Right"/>
                   </Grid>
                   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
                     <Button x:Name="MPrev" Style="{StaticResource IconBtn}" Content="&#xE892;" ToolTip="上一首"/>
@@ -233,7 +235,7 @@
                   </StackPanel>
                 </StackPanel>
               </Grid>
-              <TextBlock x:Name="MEmpty" Text="現在沒有在播放音樂" Foreground="{StaticResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <TextBlock x:Name="MEmpty" Text="現在沒有在播放音樂" Foreground="{DynamicResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
 
             <Grid x:Name="PNotice"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="LNotice"/></ScrollViewer></Grid>
@@ -241,31 +243,31 @@
 
             <!-- 遊戲 -->
             <DockPanel x:Name="PGame">
-              <Border DockPanel.Dock="Top" Background="{StaticResource Card}" CornerRadius="14" Padding="14,10">
+              <Border DockPanel.Dock="Top" Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="14,10">
                 <DockPanel>
-                  <Button x:Name="GFps" DockPanel.Dock="Right" Style="{StaticResource Btn}" Background="{StaticResource CardHot}" Padding="12,6" VerticalAlignment="Center"/>
-                  <StackPanel><TextBlock x:Name="GName" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="GInfo" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,2,0,0"/></StackPanel>
+                  <Button x:Name="GFps" DockPanel.Dock="Right" Style="{StaticResource Btn}" Background="{DynamicResource CardHot}" Padding="12,6" VerticalAlignment="Center"/>
+                  <StackPanel><TextBlock x:Name="GName" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="GInfo" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,2,0,0"/></StackPanel>
                 </DockPanel>
               </Border>
-              <Border DockPanel.Dock="Top" Background="{StaticResource Card}" CornerRadius="14" Padding="14,10" Margin="0,6,0,0">
+              <Border DockPanel.Dock="Top" Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="14,10" Margin="0,6,0,0">
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="190"/></Grid.ColumnDefinitions>
-                  <StackPanel VerticalAlignment="Center"><TextBlock x:Name="SPlay" FontWeight="SemiBold"/><TextBlock x:Name="SPlayInfo" FontSize="12" Foreground="{StaticResource Dim}" Margin="0,3,10,0" TextWrapping="Wrap" MaxHeight="48"/></StackPanel>
+                  <StackPanel VerticalAlignment="Center"><TextBlock x:Name="SPlay" FontWeight="SemiBold"/><TextBlock x:Name="SPlayInfo" FontSize="12" Foreground="{DynamicResource Dim}" Margin="0,3,10,0" TextWrapping="Wrap" MaxHeight="48"/></StackPanel>
                   <c:WeekBars x:Name="SPlayBars" Grid.Column="1" Height="58"/>
                 </Grid>
               </Border>
-              <TextBlock x:Name="GRecent" DockPanel.Dock="Top" Text="最近玩過" FontSize="12" Foreground="{StaticResource Dim}" Margin="2,10,0,6"/>
+              <TextBlock x:Name="GRecent" DockPanel.Dock="Top" Text="最近玩過" FontSize="12" Foreground="{DynamicResource Dim}" Margin="2,10,0,6"/>
               <UniformGrid x:Name="LGame" Columns="3" VerticalAlignment="Top"/>
             </DockPanel>
 
             <DockPanel x:Name="PClip">
-              <Border DockPanel.Dock="Top" Background="{StaticResource Card}" CornerRadius="16" Padding="12,3,8,3" Margin="0,0,0,8">
+              <Border DockPanel.Dock="Top" Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="12,3,8,3" Margin="0,0,0,8">
                 <DockPanel>
-                  <TextBlock Text="&#xE721;" FontFamily="{StaticResource Ico}" FontSize="15" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <TextBlock Text="&#xE721;" FontFamily="{StaticResource Ico}" FontSize="15" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                   <Button x:Name="KClear" DockPanel.Dock="Right" Style="{StaticResource Btn}" Padding="10,4" Content="全部清除" FontSize="12" ToolTip="釘選的會留著"/>
                   <Grid>
-                    <TextBlock x:Name="KHint" Text="搜尋複製過的文字，點一下就複製回來" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
-                    <TextBox x:Name="KInput" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" VerticalAlignment="Center" Padding="0,5" FontSize="14" MaxLength="200"/>
+                    <TextBlock x:Name="KHint" Text="搜尋複製過的文字，點一下就複製回來" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="KInput" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" VerticalAlignment="Center" Padding="0,5" FontSize="14" MaxLength="200"/>
                   </Grid>
                 </DockPanel>
               </Border>
@@ -274,15 +276,15 @@
 
             <!-- AI -->
             <DockPanel x:Name="PAi">
-              <Border DockPanel.Dock="Bottom" Background="{StaticResource Card}" CornerRadius="18" Padding="6,3" Margin="0,10,0,0">
+              <Border DockPanel.Dock="Bottom" Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="6,3" Margin="0,10,0,0">
                 <DockPanel>
                   <Button x:Name="AMic" DockPanel.Dock="Left" Style="{StaticResource IconBtn}" Content="&#xE720;" ToolTip="用說的（Windows 語音輸入）"/>
                   <Button x:Name="ASnip" DockPanel.Dock="Left" Style="{StaticResource IconBtn}" Content="&#xE7A8;" ToolTip="框選畫面，抓出文字再翻譯或解釋"/>
                   <Button x:Name="ASend" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE724;" ToolTip="送出"/>
                   <Button x:Name="AVoice" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" ToolTip="把回答唸出來"/>
                   <Grid>
-                    <TextBlock x:Name="AHint" Text="問我任何事…" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
-                    <TextBox x:Name="AInput" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" VerticalAlignment="Center" Padding="2,4" FontSize="13.5" MaxLength="2000"/>
+                    <TextBlock x:Name="AHint" Text="問我任何事…" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="6,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="AInput" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" VerticalAlignment="Center" Padding="2,4" FontSize="13.5" MaxLength="2000"/>
                   </Grid>
                 </DockPanel>
               </Border>
@@ -291,7 +293,7 @@
           </Grid>
 
           <!-- 第一次開啟的教學，蓋在最上面 -->
-          <Border x:Name="PGuide" Grid.RowSpan="3" Background="#0A0A0C" Padding="24,20,24,16" Visibility="Collapsed"><StackPanel x:Name="LGuide"/></Border>
+          <Border x:Name="PGuide" Grid.RowSpan="3" Background="{DynamicResource Base}" Padding="24,20,24,16" Visibility="Collapsed"><StackPanel x:Name="LGuide"/></Border>
         </Grid>
       </Grid>
     </Border>

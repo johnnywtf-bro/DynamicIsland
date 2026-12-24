@@ -11,7 +11,7 @@ namespace DynamicIsland;
 public partial class IslandWindow
 {
     static string Cut(string s, int n) => s.Length > n ? s[..n] + "…" : s;
-    Button Chip(string text, Action go, bool on = false) { var b = new Button { Style = (Style)FindResource("Btn"), Background = on ? Paint.Ink : (Brush)FindResource("Card"), Padding = new(11, 5, 11, 5), Margin = new(0, 0, 6, 0), Content = new TextBlock { Text = text, FontSize = 12, Foreground = on ? Paint.Of("#0A0A0C") : Paint.Ink } }; b.Click += (_, _) => go(); return b; }
+    Button Chip(string text, Action go, bool on = false) { var b = new Button { Style = (Style)FindResource("Btn"), Background = on ? Paint.Ink : (Brush)FindResource("Card"), Padding = new(11, 5, 11, 5), Margin = new(0, 0, 6, 0), Content = new TextBlock { Text = text, FontSize = 12, Foreground = on ? Paint.Over(Paint.Ink) : Paint.Ink } }; b.Click += (_, _) => go(); return b; }
     Button Tiny(string icon, string tip, Action go) { var b = new Button { Style = (Style)FindResource("IconBtn"), Content = icon, FontSize = 11, Width = 28, Height = 28, Foreground = Paint.Dim, ToolTip = tip }; b.Click += (_, _) => go(); return b; }
 
     void BuildMorePages()
@@ -87,8 +87,8 @@ public partial class IslandWindow
             string info = !there ? "找不到了" : dir ? "資料夾" : ""; if (info == "") try { info = Size(new FileInfo(f).Length); } catch { }
             var z = Txt(info, 10.5, Paint.Dim); z.TextAlignment = TextAlignment.Center; s.Children.Add(z);
             var g = new Grid(); g.Children.Add(s); var x = Tiny("\uE711", "從清單拿掉（不會刪除檔案）", () => { cfg.Shelf.Remove(f); ShelfChanged(); }); x.Width = x.Height = 22; x.HorizontalAlignment = HorizontalAlignment.Right; x.VerticalAlignment = VerticalAlignment.Top; x.Margin = new(0, -6, -6, 0); g.Children.Add(x);
-            int nth = chosenFiles.IndexOf(f); if (nth >= 0) g.Children.Add(new Border { Width = 18, Height = 18, CornerRadius = new(9), Background = Paint.Green, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new(-3, -5, 0, 0), Child = new TextBlock { Text = $"{nth + 1}", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Paint.Of("#0A0A0C"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
-            var b = new Border { Child = g, Background = (Brush)FindResource("Card"), BorderThickness = new(1.5), BorderBrush = nth >= 0 ? Paint.Green : Brushes.Transparent, CornerRadius = new(12), Padding = new(5.5, 7.5, 5.5, 5.5), Margin = new(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = f + "\n點一下選取，按兩下打開，按住拖出去" };
+            int nth = chosenFiles.IndexOf(f); if (nth >= 0) g.Children.Add(new Border { Width = 18, Height = 18, CornerRadius = new(9), Background = Paint.Green, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new(-3, -5, 0, 0), Child = new TextBlock { Text = $"{nth + 1}", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Paint.Over(Paint.Green), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
+            var b = new Border { Child = g, Background = (Brush)FindResource("Card"), BorderThickness = new(1.5), BorderBrush = nth >= 0 ? Paint.Green : Brushes.Transparent, CornerRadius = Paint.R(12), Padding = new(5.5, 7.5, 5.5, 5.5), Margin = new(0, 0, 6, 6), Cursor = Cursors.Hand, ToolTip = f + "\n點一下選取，按兩下打開，按住拖出去" };
             b.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) Run(f); }; DragSource(b, () => chosenFiles.Contains(f) ? [.. chosenFiles] : [f], () => { if (!chosenFiles.Remove(f)) chosenFiles.Add(f); toolStep = ""; FillShelf(); Refit(); }); LShelf.Children.Add(b);
         }
     }

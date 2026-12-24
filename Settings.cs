@@ -9,17 +9,18 @@ public enum FullscreenMode { Mini, Hide, Keep }
 public sealed class Todo { public string Text { get; set; } = ""; public bool Done { get; set; } }
 public sealed class Shortcut { public string Name { get; set; } = ""; public string Target { get; set; } = ""; }
 
-public sealed class Settings
+public sealed class Settings : Services.IslandStyle
 {
     // 外觀
-    public string Accent { get; set; } = "";                            // 空白＝每頁自己的顏色
-    public string Background { get; set; } = "#0A0A0C";
-    public double Opacity { get; set; } = 100;
+    public List<Services.IslandStyle> Styles { get; set; } = [];        // 自己存的風格；正在用的樣子在 IslandStyle 那幾項
     public double Scale { get; set; } = 100;
     public double TopGap { get; set; } = 8;
-    public bool Bouncy { get; set; } = true;
     // 膠囊與頁面
     public List<string> IdleItems { get; set; } = ["Time", "Cpu", "Temp"];
+    public bool PillCustom { get; set; }                                // true＝用自己排的文字
+    public string PillText { get; set; } = "{時間}｜CPU {CPU}｜{GPU溫度}";
+    public string PillIcon { get; set; } = "";                          // 空白＝預設，none＝不要
+    public List<Services.Macro> Macros { get; set; } = [];              // 自訂按鈕
     public List<Tab> TabOrder { get; set; } = [];
     public List<Tab> HiddenTabs { get; set; } = [];
     public bool OpenOnHover { get; set; } = true;
@@ -99,7 +100,7 @@ public sealed class Settings
     public bool SpeakAnswers { get; set; }
     public List<string> ExtraGameProcesses { get; set; } = new();       // 不是 Steam 的遊戲，填執行檔名（不用 .exe）
 
-    static readonly JsonSerializerOptions Json = new()
+    internal static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -123,7 +124,7 @@ public sealed class Settings
     {
         var dir = PickDir(Path.GetDirectoryName(Environment.ProcessPath)!);
         FilePath = Path.Combine(dir, "settings.json");
-        try { if (File.Exists(FilePath)) { var raw = File.ReadAllText(FilePath); var s = JsonSerializer.Deserialize<Settings>(raw, Json) ?? new(); if (!raw.Contains("\"Welcomed\"")) s.Welcomed = true; return s; } } // 舊版就在用的人不用再看教學
+        try { if (File.Exists(FilePath)) { var raw = File.ReadAllText(FilePath); var s = JsonSerializer.Deserialize<Settings>(raw, Json) ?? new(); if (!raw.Contains("\"Welcomed\"")) s.Welcomed = true; if (!raw.Contains("\"Bounce\"") && System.Text.RegularExpressions.Regex.IsMatch(raw, "\"Bouncy\"\\s*:\\s*false")) s.Bounce = 0; s.Clean(); s.Styles ??= []; s.PillText ??= ""; s.PillIcon ??= ""; s.Macros ??= []; foreach (var m in s.Macros) { m.Steps ??= []; m.Name ??= ""; foreach (var x in m.Steps) x.Value ??= ""; } foreach (var x in s.Styles) x.Clean(); return s; } } // 舊版就在用的人不用再看教學
         catch (Exception e)
         {
             // 檔案改壞了：留一份備份再用預設值，不要直接蓋掉使用者寫的東西
@@ -143,7 +144,7 @@ public sealed class Settings
     {
         var fresh = new Settings();
         foreach (var p in typeof(Settings).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-            if (p.Name is not (nameof(Todos) or nameof(Shortcuts) or nameof(Reminders) or nameof(Shelf) or nameof(Pins) or nameof(Welcomed) or nameof(Scenes) or nameof(SceneOn) or nameof(RecordFolder) or nameof(OnlineKey) or nameof(OnlineUrl) or nameof(OnlineModel))) p.SetValue(this, p.GetValue(fresh));
+            if (p.Name is not (nameof(Todos) or nameof(Shortcuts) or nameof(Reminders) or nameof(Shelf) or nameof(Pins) or nameof(Welcomed) or nameof(Scenes) or nameof(SceneOn) or nameof(Styles) or nameof(Macros) or nameof(RecordFolder) or nameof(OnlineKey) or nameof(OnlineUrl) or nameof(OnlineModel))) p.SetValue(this, p.GetValue(fresh));
     }
 
     public void Save()

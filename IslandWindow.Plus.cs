@@ -229,7 +229,7 @@ public partial class IslandWindow
         PRecord.Children.Clear(); bool on = rec.Running || rec.Saving; var big = new DockPanel();
         var go = new Button { Style = (Style)FindResource("Btn"), Background = on ? Paint.Red : (Brush)FindResource("CardHot"), Padding = new(18, 10, 18, 10), IsEnabled = !rec.Saving, Content = new TextBlock { Text = rec.Saving ? "存檔中…" : on ? "停止" : "開始錄影", FontWeight = FontWeights.SemiBold, FontSize = 14 } }; go.Click += (_, _) => ToggleRecord(); DockPanel.SetDock(go, Dock.Right); big.Children.Add(go);
         var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; recTitle = Txt("", 15, on ? Paint.Red : null, true); recInfo = Txt("", 12, Paint.Dim); recInfo.Margin = new(0, 2, 0, 0); t.Children.Add(recTitle); t.Children.Add(recInfo); big.Children.Add(t);
-        PRecord.Children.Add(new Border { Background = (Brush)FindResource("Card"), CornerRadius = new(14), Padding = new(14, 10, 10, 10), Child = big }); RefreshRecord();
+        PRecord.Children.Add(new Border { Background = (Brush)FindResource("Card"), CornerRadius = Paint.R(14), Padding = new(14, 10, 10, 10), Child = big }); RefreshRecord();
         if (!on)
         {
             void Row(string name, params Button[] chips) { var p = new DockPanel { Margin = new(4, 8, 0, 0) }; var n = Txt(name, 12.5, Paint.Dim); n.Width = 58; n.VerticalAlignment = VerticalAlignment.Center; p.Children.Add(n); var w = new WrapPanel(); foreach (var c in chips) w.Children.Add(c); p.Children.Add(w); PRecord.Children.Add(p); }
@@ -272,16 +272,16 @@ public partial class IslandWindow
             3 => ("\uE765", Paint.Purple, "這幾組快捷鍵最好用", ""),
             _ => ("\uE73E", Paint.Pink, "最後，選你想要的", "之後都可以在右上角的齒輪裡改。")
         };
-        var badge = new Border { Width = 46, Height = 46, CornerRadius = new(23), Background = color, HorizontalAlignment = HorizontalAlignment.Center, Child = Glyph(icon, 21, Paint.Of("#0A0A0C")) }; LGuide.Children.Add(badge);
+        var badge = new Border { Width = 46, Height = 46, CornerRadius = new(23), Background = color, HorizontalAlignment = HorizontalAlignment.Center, Child = Glyph(icon, 21, Paint.Over(color)) }; LGuide.Children.Add(badge);
         LGuide.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, Margin = new(0, 12, 0, 4) });
         if (text != "") LGuide.Children.Add(new TextBlock { Text = text, Foreground = Paint.Dim, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, LineHeight = 21, Margin = new(0, 2, 0, 4) });
         if (guide == 2)
         {
             var w = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new(20, 6, 0, 0) };
-            foreach (var g in AllGroups()) { var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 4, 0, 4) }; var i = Glyph(g.Icon, 15, g.Color); i.Width = 28; p.Children.Add(i); p.Children.Add(new TextBlock { Text = g.Name, Width = 38, FontWeight = FontWeights.SemiBold }); p.Children.Add(Txt(GuideText(g.Name), 12, Paint.Dim)); w.Children.Add(p); }
+            foreach (var g in AllGroups()) { var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 4, 0, 4) }; var i = Glyph(g.Icon, 15, Paint.Now(g.Color)); i.Width = 28; p.Children.Add(i); p.Children.Add(new TextBlock { Text = g.Name, Width = 38, FontWeight = FontWeights.SemiBold }); p.Children.Add(Txt(GuideText(g.Name), 12, Paint.Dim)); w.Children.Add(p); }
             LGuide.Children.Add(w);
         }
-        if (guide == 3) foreach (var (id, name, _, _) in Keys) { var p = new DockPanel { Margin = new(70, 5, 70, 0) }; var k = new Border { Background = (Brush)FindResource("CardHot"), CornerRadius = new(8), Padding = new(10, 4, 10, 4), Child = new TextBlock { Text = keep(id), FontSize = 12, FontWeight = FontWeights.SemiBold } }; DockPanel.SetDock(k, Dock.Right); p.Children.Add(k); var n = Txt(name); n.VerticalAlignment = VerticalAlignment.Center; p.Children.Add(n); LGuide.Children.Add(p); }
+        if (guide == 3) foreach (var (id, name, _, _) in Keys) { var p = new DockPanel { Margin = new(70, 5, 70, 0) }; var k = new Border { Background = (Brush)FindResource("CardHot"), CornerRadius = Paint.R(8), Padding = new(10, 4, 10, 4), Child = new TextBlock { Text = keep(id), FontSize = 12, FontWeight = FontWeights.SemiBold } }; DockPanel.SetDock(k, Dock.Right); p.Children.Add(k); var n = Txt(name); n.VerticalAlignment = VerticalAlignment.Center; p.Children.Add(n); LGuide.Children.Add(p); }
         if (guide == 4)
         {
             void Turn(string name, string hint, Func<bool> get, Action<bool> set) { var p = new DockPanel { Margin = new(50, 7, 50, 0) }; var c = new CheckBox { Style = (Style)FindResource("Switch"), IsChecked = get(), Focusable = false, VerticalAlignment = VerticalAlignment.Center }; c.Click += (_, _) => { set(c.IsChecked == true); cfg.Save(); }; DockPanel.SetDock(c, Dock.Right); p.Children.Add(c); var s = new StackPanel(); s.Children.Add(Txt(name)); s.Children.Add(Txt(hint, 11.5, Paint.Dim)); p.Children.Add(s); LGuide.Children.Add(p); }
