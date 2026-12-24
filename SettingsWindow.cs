@@ -365,7 +365,7 @@ public sealed class SettingsWindow : Window
             var rt = new RenderTargetBitmap((int)(c.ActualWidth * 1.5), (int)(c.ActualHeight * 1.5), 144, 144, PixelFormats.Pbgra32); rt.Render(v);
             var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rt)); using var f = File.Create(Path.Combine(dir, $"set-{i++}.png")); enc.Save(f);
         }
-        string r; try { r = await Poke() + "\n" + await island.Poke() + "\n" + await island.PokePlus() + "\n" + await island.PokeFiles() + "\n" + await island.PokeLink() + "\n" + await island.PokeScene(); } catch (Exception e) { r = "失敗 " + e; }
+        string r; try { r = await Poke() + "\n" + await island.Poke() + "\n" + await island.PokePlus() + "\n" + await island.PokeFiles() + "\n" + await island.PokeLink() + "\n" + await island.PokeScene() + "\n" + await island.PokePin(dir); } catch (Exception e) { r = "失敗 " + e; }
         File.WriteAllText(Path.Combine(dir, "poke.txt"), r + "\n");
     }
 }

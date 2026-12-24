@@ -8,6 +8,7 @@ using DynamicIsland.Controls;
 
 namespace DynamicIsland;
 
+public enum MarkEnd { None, Copy, File, Pin, Long }
 public enum MarkTool { Arrow, Box, Oval, Pen, Marker, Text, Number, Mosaic }
 
 /// 畫上去的一筆。座標和粗細都是螢幕的真像素，存出來才會和看到的一樣清楚。
@@ -22,7 +23,7 @@ sealed class MarkWindow : Window
     readonly RectangleGeometry hole = new(); readonly Rectangle frame = new() { Stroke = Paint.Cyan, StrokeThickness = 2, Visibility = Visibility.Hidden };
     readonly Border pad = new() { Background = Brushes.Transparent, Cursor = Cursors.Cross }, tip, bar; readonly TextBlock say; readonly Canvas top = new(); readonly Host host;
     readonly List<Mark> marks = new(), undone = new(); Mark? now; Point? from; TextBox? box; bool sure;
-    public Int32Rect? Area { get; private set; } public BitmapSource? Result { get; private set; } public bool ToFile { get; private set; } internal int Count => marks.Count; internal bool Typing => box != null;
+    public Int32Rect? Area { get; private set; } public BitmapSource? Result { get; private set; } public MarkEnd End { get; private set; } internal int Count => marks.Count; internal bool Typing => box != null;
 
     public MarkWindow(int[] pixels, int width, int height, Settings settings)
     {
@@ -87,7 +88,7 @@ sealed class MarkWindow : Window
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control), shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
         if (box != null) { if (e.Key == Key.Escape) EndText(false); else if (e.Key == Key.Enter && !shift) EndText(true); else if (e.Key == Key.Enter) { int at = box.SelectionStart; box.SelectedText = "\n"; box.Select(at + 1, 0); } else return; e.Handled = true; return; }
         if (e.Key == Key.Escape) { e.Handled = true; Leave(); return; } if (Area == null) return; e.Handled = true;
-        if (e.Key == Key.Enter || ctrl && e.Key == Key.C) Done(false); else if (ctrl && e.Key == Key.S) Done(true); else if (ctrl && (e.Key == Key.Y || shift && e.Key == Key.Z)) Redo(); else if (ctrl && e.Key == Key.Z) Undo();
+        if (e.Key == Key.Enter || ctrl && e.Key == Key.C) Done(MarkEnd.Copy); else if (ctrl && e.Key == Key.S) Done(MarkEnd.File); else if (ctrl && e.Key == Key.T) Done(MarkEnd.Pin); else if (ctrl && (e.Key == Key.Y || shift && e.Key == Key.Z)) Redo(); else if (ctrl && e.Key == Key.Z) Undo();
         else if (!ctrl && e.Key is >= Key.D1 and <= Key.D8) Use(Tools[e.Key - Key.D1].Tool); else e.Handled = false;
     }
     /// 畫了東西才會多問一次，免得手滑全沒了。
@@ -117,7 +118,8 @@ sealed class MarkWindow : Window
         foreach (var (i, d, name) in new[] { (0, 5.0, "細"), (1, 9.0, "中"), (2, 14.0, "粗") }) Add(new Ellipse { Width = d, Height = d, Fill = cfg.MarkSize == i ? Paint.Cyan : Paint.Ink }, name, () => { EndText(true); cfg.MarkSize = i; DrawBar(); }, cfg.MarkSize == i, 28); Gap();
         TextBlock Ico(string s) => new() { Text = s, FontFamily = (FontFamily)Application.Current.FindResource("Ico"), FontSize = 14 }; TextBlock T(string s, Brush b) => new() { Text = s, FontSize = 13, Foreground = b };
         Button u = Add(Ico("\uE7A7"), "復原（Ctrl+Z）", Undo), r = Add(Ico("\uE7A6"), "重做（Ctrl+Y）", Redo); u.IsEnabled = marks.Count > 0; r.IsEnabled = undone.Count > 0; u.Opacity = u.IsEnabled ? 1 : .35; r.Opacity = r.IsEnabled ? 1 : .35; Gap();
-        Add(T("取消", Paint.Dim), "不要這張（Esc）", Close, false, 48); Add(T("存檔", Paint.Ink), "存成 PNG，並放進暫存區（Ctrl+S）", () => Done(true), false, 48); var ok = Add(new TextBlock { Text = "複製", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Paint.Of("#0A0A0C") }, "複製到剪貼簿（Enter）", () => Done(false), false, 58); ok.Background = Paint.Cyan;
+        var lon = Add(T("長截圖", Paint.Ink), marks.Count > 0 ? "已經畫了東西，要先復原才能改拍長截圖" : "框裡的內容邊捲邊接成一張", () => Done(MarkEnd.Long), false, 58); lon.IsEnabled = marks.Count == 0; lon.Opacity = lon.IsEnabled ? 1 : .35; ToolTipService.SetShowOnDisabled(lon, true); Add(T("釘住", Paint.Ink), "釘在螢幕上（Ctrl+T）", () => Done(MarkEnd.Pin), false, 48);
+        Add(T("取消", Paint.Dim), "不要這張（Esc）", Close, false, 48); Add(T("存檔", Paint.Ink), "存成 PNG，並放進暫存區（Ctrl+S）", () => Done(MarkEnd.File), false, 48); var ok = Add(new TextBlock { Text = "複製", FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Paint.Of("#0A0A0C") }, "複製到剪貼簿（Enter）", () => Done(MarkEnd.Copy), false, 58); ok.Background = Paint.Cyan;
         // 放在框的下面；放不下就上面；再不行就疊在框裡
         bar.Measure(new Size(Width - 16, double.PositiveInfinity)); var s = bar.DesiredSize; var f = hole.Rect; double y = f.Bottom + 12; if (y + s.Height > Height - 8) y = f.Top - 12 - s.Height; if (y < 8) y = Math.Min(f.Bottom, Height) - s.Height - 14;
         Canvas.SetLeft(bar, Math.Clamp(f.Right - s.Width, 8, Math.Max(8, Width - s.Width - 8))); Canvas.SetTop(bar, y);
@@ -185,7 +187,7 @@ sealed class MarkWindow : Window
         using (var dc = v.RenderOpen()) { dc.DrawImage(BitmapSource.Create(r.Width, r.Height, 96, 96, PixelFormats.Bgr32, null, SnipWindow.Crop(px, w, r), r.Width * 4), new(0, 0, r.Width, r.Height)); dc.PushTransform(new TranslateTransform(-r.X, -r.Y)); foreach (var m in marks) Paint1(dc, m); }
         var t = new RenderTargetBitmap(r.Width, r.Height, 96, 96, PixelFormats.Pbgra32); t.Render(v); var flat = new FormatConvertedBitmap(t, PixelFormats.Bgr32, null, 0); var o = new WriteableBitmap(flat); o.Freeze(); return o;
     }
-    void Done(bool file) { EndText(true); try { Result = Render(); ToFile = file; } catch (Exception e) when (e is OutOfMemoryException or System.Runtime.InteropServices.COMException) { Log.Write("截圖標註", e); Say("記憶體不夠，框小一點再試"); return; } Close(); }
+    void Done(MarkEnd how) { EndText(true); try { if (how != MarkEnd.Long) Result = Render(); End = how; } catch (Exception e) when (e is OutOfMemoryException or System.Runtime.InteropServices.COMException) { Log.Write("截圖標註", e); Say("記憶體不夠，框小一點再試"); return; } Close(); }
 
     /// 開發用：不開視窗，直接畫出現在的樣子。
     internal RenderTargetBitmap Preview() { var c = (FrameworkElement)Content; c.Measure(new Size(Width, Height)); c.Arrange(new Rect(0, 0, Width, Height)); c.UpdateLayout(); var b = new RenderTargetBitmap((int)Width, (int)Height, 96, 96, PixelFormats.Pbgra32); b.Render(c); return b; }

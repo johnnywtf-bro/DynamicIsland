@@ -12,16 +12,17 @@ public partial class IslandWindow
     // ───────── 截圖標註 ─────────
     internal async void StartMark()
     {
-        if (snipping) return; snipping = true; BitmapSource? img = null; bool file = false;
+        if (longEnd != null) { longEnd.TrySetResult(MarkEnd.Copy); return; } // 長截圖時再按一次快捷鍵＝拍完了
+        if (snipping) return; snipping = true; BitmapSource? img = null; var end = MarkEnd.None; Point? at = null;
         try
         {
             keepUntil = default; if (typing) StopTyping(); popTimer.Stop(); pop = null; Show(Look.Hidden); await Task.Delay(320); // 等動態島消失，才不會被拍進去
             int w = Native.GetSystemMetrics(0), h = Native.GetSystemMetrics(1); if (await Task.Run(() => Native.Capture(0, 0, w, h)) is not { } px) return;
-            var win = new MarkWindow(px, w, h, cfg); var done = new TaskCompletionSource(); win.Closed += (_, _) => done.TrySetResult(); win.Show(); await done.Task; (img, file) = (win.Result, win.ToFile); cfg.Save(); // 記住上次用的工具和顏色
+            var win = new MarkWindow(px, w, h, cfg); var done = new TaskCompletionSource(); win.Closed += (_, _) => done.TrySetResult(); win.Show(); await done.Task; (img, end) = (win.Result, win.End); double k = w / SystemParameters.PrimaryScreenWidth; if (win.Area is { } r) { at = new(r.X / k, r.Y / k); if (end == MarkEnd.Long) { at = null; (img, end) = await LongShot(r); } } cfg.Save(); // 記住上次用的工具和顏色
         }
         catch (Exception e) { Log.Write("截圖標註", e); }
         finally { snipping = false; if (look != Look.Banner) Settle(); NextPop(); }
-        if (img == null) return; if (file) SaveShot(img); else CopyShot(img);
+        if (img == null) return; if (end == MarkEnd.File) SaveShot(img); else if (end == MarkEnd.Pin) Stick(img, at); else CopyShot(img);
     }
     async void CopyShot(BitmapSource img)
     {

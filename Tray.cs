@@ -28,6 +28,7 @@ public sealed class Tray : IDisposable
         menu.Items.Add(Item("設定…", win.OpenSettings));
         menu.Items.Add(Item("看教學", win.StartGuide));
         menu.Items.Add(Item("截圖標註", win.StartMark)); menu.Items.Add(Item("開始／停止錄影", win.ToggleRecord));
+        var stuck = Item("關掉釘住的圖", win.CloseStuck); menu.Items.Add(stuck); menu.Opening += (_, _) => { stuck.Visible = win.StuckCount > 0; stuck.Text = $"關掉釘住的圖（{win.StuckCount}）"; };
         var scenes = new Forms.ToolStripMenuItem("情境"); scenes.DropDownItems.Add("…"); menu.Items.Add(scenes);
         menu.Opening += (_, _) => { scenes.Visible = cfg.Scenes.Count > 0; scenes.DropDownItems.Clear(); foreach (var s in cfg.Scenes) { var i = Item(s.Name.Replace("&", "&&"), () => _ = win.UseScene(win.SceneNow == s ? null : s)); i.Checked = win.SceneNow == s; scenes.DropDownItems.Add(i); } };
         menu.Items.Add(Check("顯示動態島", () => win.Enabled, v => win.Enabled = v));

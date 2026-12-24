@@ -38,6 +38,7 @@ public partial class IslandWindow
             Do("壓縮圖片", "變小一點，方便上傳或寄信", () => Step("compress")); if (pics.Any(f => !IsJpg(f))) Do("轉 JPG", "", () => Each(pics.Where(f => !IsJpg(f)).ToList(), "轉 JPG", f => FileTools.Convert(f, false)));
             if (pics.Any(f => !Path.GetExtension(f).Equals(".png", StringComparison.OrdinalIgnoreCase))) Do("轉 PNG", "", () => Each(pics.Where(f => !Path.GetExtension(f).Equals(".png", StringComparison.OrdinalIgnoreCase)).ToList(), "轉 PNG", f => FileTools.Convert(f, true)));
         }
+        if (pics.Count > 0) Do("釘在螢幕上", "浮在最上層，邊看邊做事", () => StickFiles(pics));
         var both = all.Where(f => FileTools.IsImage(f) || FileTools.IsPdf(f)).ToList();
         if (pics.Count > 0 || pdfs.Count > 1) Do(both.Count > 1 ? $"合成一份 PDF（{both.Count}）" : "轉成 PDF", both.Count > 1 ? chosenFiles.Count > 0 ? "照你點選的順序，圖片一張一頁" : "照畫面上的順序。想自己排，就先照順序點選檔案" : "放在一張 A4 裡", () => Work("合成 PDF", (say, ct) => Task.FromResult<string[]>([FileTools.ToPdf(both, i => say($"合成 PDF {i + 1} / {both.Count}…"), ct)])));
         if (pdfs.Count == 1) Do("PDF 取幾頁", "把其中幾頁存成新檔", () => { pagesOf = ""; Step("pages"); CountPages(pdfs[0]); });

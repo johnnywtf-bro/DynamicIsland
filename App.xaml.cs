@@ -16,6 +16,8 @@ public partial class App : Application
         if (e.Args is ["--selftest", var blocked] && !Environment.ProcessPath!.Contains("DynamicIsland-build")) { File.WriteAllText(blocked, "只能在編譯資料夾裡測，才不會動到使用者的設定檔"); Shutdown(9); return; }
         if (e.Args is ["--selftest", var report]) { Shutdown(SelfTest.Run(report)); return; }
 
+        if (e.Args is ["--selftest-stitch", var sew]) { Shutdown(SelfTest.RunStitch(sew)); return; }
+        if (e.Args is ["--selftest-cost", var cost]) { Shutdown(SelfTest.RunCost(cost)); return; }
         if (e.Args is ["--selftest-record", var rec]) { Shutdown(SelfTest.RunRecord(rec)); return; }
         if (e.Args is ["--selftest-files", var fdir]) { Shutdown(SelfTest.RunFiles(fdir)); return; }
         if (e.Args is ["--selftest-link", var ldir]) { Shutdown(SelfTest.RunLink(ldir)); return; }

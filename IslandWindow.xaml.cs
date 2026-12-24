@@ -134,6 +134,7 @@ public partial class IslandWindow : Window
             case Native.WM_HOTKEY when w == 4: ToggleRecord(); break;
             case Native.WM_HOTKEY when w == 5: OpenNote(); break;
             case Native.WM_HOTKEY when w == 6: StartMark(); break;
+            case Native.WM_HOTKEY when w == EscKey: longEnd?.TrySetResult(MarkEnd.None); break;
             case Native.WM_HOTKEY: if (look == Look.Full && tab == Tab.Ai) { StopTyping(); keepUntil = default; Settle(); } else { Open(Tab.Ai); StartTyping(AInput); } break;
             case Native.WM_SETTINGCHANGE: // 工作列搬到上面時要讓開
             case Native.WM_DISPLAYCHANGE: Dispatcher.BeginInvoke(Place, DispatcherPriority.Background); break;
@@ -174,7 +175,7 @@ public partial class IslandWindow : Window
     }
     public void CleanUp()
     {
-        phone.Dispose(); toolBusy?.Cancel(); rec.Finish(); net.Save(); tick.Stop(); bars.Stop(); fps.Stop(); ai.Dispose(); settings?.Close(); stats.Save(); cfg.Save();
+        longEnd?.TrySetResult(MarkEnd.None); CloseStuck(); phone.Dispose(); toolBusy?.Cancel(); rec.Finish(); net.Save(); tick.Stop(); bars.Stop(); fps.Stop(); ai.Dispose(); settings?.Close(); stats.Save(); cfg.Save();
         Native.RemoveClipboardFormatListener(hwnd); PauseHotkey();
     }
 
@@ -439,6 +440,7 @@ public partial class IslandWindow : Window
                 var x = Tiny(pin ? "\uE77A" : "\uE718", pin ? "取消釘選" : "釘選，關掉程式也會留著", () => TogglePin(c.Text)); if (pin) x.Foreground = Paint.Yellow; DockPanel.SetDock(x, Dock.Right); row.Children.Add(x);
                 if (ClipAction(c.Text) is { } act) { var a = Chip(act.Name, act.Go); a.Background = (Brush)FindResource("CardHot"); a.VerticalAlignment = VerticalAlignment.Center; a.Margin = new(8, 0, 2, 0); DockPanel.SetDock(a, Dock.Right); row.Children.Add(a); }
             }
+            else if (c.Image is { } im) { var x = Tiny("\uE840", "釘在螢幕上", () => { Stick(im); keepUntil = default; TryClose(); }); DockPanel.SetDock(x, Dock.Right); row.Children.Add(x); }
             if (color is { } k) row.Children.Add(new Border { Width = 24, Height = 24, CornerRadius = new(7), Background = new SolidColorBrush(k), BorderBrush = Paint.Track, BorderThickness = new(1), Margin = new(0, 0, 10, 0) });
             row.Children.Add(c.Image != null ? new Image { Source = c.Image, MaxHeight = 64, HorizontalAlignment = HorizontalAlignment.Left }
                 : new TextBlock { Text = color is { } v ? $"{c.Text!.Trim()}　{(c.Text.Trim().StartsWith('#') ? ClipKind.Rgb(v) : ClipKind.Hex(v))}" : c.Text!.Length > 300 ? c.Text[..300] : c.Text, FontSize = 12.5, Foreground = Paint.Ink, TextWrapping = TextWrapping.Wrap, MaxHeight = 36, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
