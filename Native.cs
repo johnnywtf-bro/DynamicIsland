@@ -98,6 +98,10 @@ internal static unsafe class Native
         var c = new CURSORINFO { Size = Marshal.SizeOf<CURSORINFO>() }; if (!GetCursorInfo(ref c) || c.Flags != 1 || !GetIconInfo(c.Cursor, out var i)) return;
         DrawIconEx(dc, c.At.X - i.X - x, c.At.Y - i.Y - y, c.Cursor, 0, 0, 0, 0, 3); if (i.Mask != 0) DeleteObject(i.Mask); if (i.Color != 0) DeleteObject(i.Color);
     }
+    [StructLayout(LayoutKind.Sequential)] struct THROTTLE { public uint Version, Control, State; }
+    [DllImport("kernel32")] static extern bool SetProcessInformation(IntPtr p, int cls, in THROTTLE t, int size);
+    /// true＝請 Windows 不要為了省電把我們放慢；false＝交還給 Windows 決定。
+    public static bool FullSpeed(bool on) { try { return SetProcessInformation(-1, 4, new THROTTLE { Version = 1, Control = on ? 1u : 0, State = 0 }, 12); } catch (EntryPointNotFoundException) { return false; } }
     [DllImport("user32")] public static extern bool SetWindowDisplayAffinity(IntPtr h, uint mode); // 0x11＝不要被錄到
     [DllImport("user32")] public static extern IntPtr MonitorFromPoint(POINT p, uint flags);
 

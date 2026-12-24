@@ -139,10 +139,19 @@ static class SelfTest
     static void Stitch(Action<string, bool, string> Check)
     {
         // ── 長截圖拼接：假網頁有固定的標題列、側邊欄、底部按鈕列、捲軸和一個在動的廣告 ──
-        foreach (var (kind, plan) in new[] { ("慢慢捲", "40 40 40 40 40 40 40 40 40 40"), ("一次捲很多", "260 240 270 250 230"), ("一次捲超過六成", "300 310 290 320"), ("來回捲", "120 200 -150 -170 90 260 300 -40 200"), ("捲太快再捲回來", "200 900 -700 150 200"), ("每次一格", "1 1 2 1 3 1 1 2"), ("沒有固定的東西", "100 100 230 80") })
+        foreach (var (kind, plan) in new[] { ("慢慢捲", "40 40 40 40 40 40 40 40 40 40"), ("一次捲很多", "260 240 270 250 230"), ("一次捲超過六成", "300 310 290 320"), ("來回捲", "120 200 -150 -170 90 260 300 -40 200"), ("捲太快再捲回來", "200 900 -700 150 200"), ("每次一格", "1 1 2 1 3 1 1 2"), ("沒有固定的東西", "100 100 230 80"), ("版面一直重複的清單", "250 110 170 260 85 250 -120 300 230 320") })
         {
-            const int W = 520, H = 480, L = 4000; var rnd = new Random(kind.Length); bool plain = kind == "沒有固定的東西"; int side = plain ? 0 : 110, head = plain ? 0 : 50, foot = plain ? 0 : 40, bar = plain ? 0 : 12; var page = new int[W * L]; Array.Fill(page, 0xFFFFFF);
+            const int W = 520, H = 480, L = 4000; var rnd = new Random(kind.Length); bool list = kind == "版面一直重複的清單", plain = list || kind == "沒有固定的東西"; int side = plain ? 0 : 110, head = plain ? 0 : 50, foot = plain ? 0 : 40, bar = plain ? 0 : 12; var page = new int[W * L]; Array.Fill(page, 0xFFFFFF);
             for (int ln = 0; ln * 26 + 16 < L; ln++) { if (rnd.Next(7) == 0) continue; for (int x = side + 14; x < W - bar - rnd.Next(20, 160); x += rnd.Next(5, 12)) for (int yy = 0, t = rnd.Next(2, 13), l = rnd.Next(1, 4); yy < t; yy++) for (int xx = 0; xx < l; xx++) page[(ln * 26 + 4 + yy) * W + x + xx] = 0x202020; }
+            if (list) // 每三則高度一樣、字也幾乎一樣，只有號碼不同（剛好捲一整個週期 350 的話，和「沒動、只有號碼在跳」分不出來，不測）
+            {
+                Array.Fill(page, 0x1B1030); for (int no = 0, at = 6; at + 150 < L; no++)
+                {
+                    int tall = no % 3 == 0 ? 130 : 95; void Text(int x0, int y0, int count, int seed) { var r2 = new Random(seed); for (int k = 0, x = x0; k < count; k++, x += r2.Next(6, 11)) for (int yy = 0, t = r2.Next(4, 13), l = r2.Next(1, 4); yy < t; yy++) for (int xx = 0; xx < l; xx++) page[(y0 + yy) * W + x + xx] = 0xF0F0F0; }
+                    for (int yy = 0; yy < tall; yy++) for (int x = 6; x < W - 6; x++) page[(at + yy) * W + x] = 0x584C68;
+                    Text(20, at + 12, 4, 1); Text(70, at + 12, 7, 100 + no); Text(150, at + 12, 22, 2); if (no % 3 == 0) { Text(20, at + 45, 6, 3); Text(90, at + 45, 4, 500 + no); } Text(20, at + tall - 25, 9, 4); Text(110, at + tall - 25, 3, 900 + no); at += tall + 10;
+                }
+            }
             int[] Shot(int top, int tickNo) { var f = new int[W * H]; Array.Copy(page, top * W, f, 0, f.Length); for (int yy = 0; yy < H; yy++) for (int x = 0; x < W; x++) { int i = yy * W + x; if (yy < head) f[i] = x / 9 % 3 == 0 && yy is > 15 and < 30 ? 0xFFFFFF : 0x2B3A55; else if (yy >= H - foot) f[i] = x / 7 % 4 == 0 && yy % 17 < 8 ? 0x0A84FF : 0xEEEEEE; else if (x < side) f[i] = (x / 5 + yy / 11) % 4 == 0 && yy % 11 < 6 ? 0x555555 : 0xE8E8E8; else if (x >= W - bar) f[i] = Math.Abs(yy - top * H / L - 30) < 30 ? 0x888888 : 0xF0F0F0; } if (!plain) for (int yy = 60; yy < 90; yy++) for (int x = 10; x < 60; x++) f[yy * W + x] = (x * 7 + yy * 3 + tickNo * 41) % 5 * 0x332211; return f; }
             var sew = new Stitcher(W, H); int top = 0, n = 0, deep = 0, lost = 0; var watch = Stopwatch.StartNew(); sew.Add(Shot(0, 0)); foreach (var d in plan.Split(' ').Select(int.Parse)) { top = Math.Max(0, top + d); if (sew.Add(Shot(top, ++n)) == Stitcher.Step.Lost) lost++; else deep = Math.Max(deep, top); if (sew.Add(Shot(top, ++n)) != Stitcher.Step.Same && lost == 0) lost = 99; }
             watch.Stop(); int wrong = 0, seen = 0; for (int r = head; r < sew.Height - foot; r++) for (int x = side; x < W - bar; x++) { seen++; if (sew.Row(r)[x] != page[r * W + x]) wrong++; } Check("長截圖：" + kind, sew.Height == deep + H && wrong == 0 && (kind == "捲太快再捲回來" ? lost is > 0 and < 99 : lost == 0), $"高 {sew.Height}，應該 {deep + H}，錯 {wrong}/{seen}，接不上 {lost}，每張 {watch.ElapsedMilliseconds / Math.Max(1, n)}ms");

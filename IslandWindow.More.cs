@@ -238,7 +238,7 @@ public partial class IslandWindow
         cfg.Reminders.Clear(); cfg.Todos.Clear(); Open(Tab.Remind); RInput.Text = "買牛奶"; AddReminder(); Check("沒寫時間就是待辦", cfg.Todos.Count == 1 && cfg.Reminders.Count == 0); RInput.Text = "明天下午三點 交作業"; Check("打字自動填時間", rAt == DateTime.Today.AddDays(1).AddHours(15)); RAdd.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Check("加入提醒", cfg.Reminders.Count == 1 && cfg.Reminders[0].Text == "交作業" && RInput.Text == ""); keepUntil = DateTime.Now.AddMinutes(1);
         cfg.Reminders.Clear(); pop = null; typing = true; cfg.Reminders.Add(new() { Text = "測試", At = DateTime.Now }); cfg.TimerSound = false; Remind(); Check("打字時提醒先排隊", look == Look.Full && urgent.Count == 1); typing = false; Settle(); NextPop(); Check("打完字就跳出來", look == Look.Banner && BTitle.Text == "測試");
-        for (int i = 0; i < 8 && uses.Count == 0; i++) await Task.Delay(500); sort = ProcSort.Cpu; Check("程式排行由大到小", ProcessService.Order(uses, sort).Take(5).Select(u => u.Cpu).ToArray() is { Length: 5 } c && c.SequenceEqual(c.OrderDescending()));
+        if (uses.Count == 0) Open(Tab.Procs); for (int i = 0; i < 8 && uses.Count == 0; i++) await Task.Delay(500); sort = ProcSort.Cpu; Check("程式排行由大到小", ProcessService.Order(uses, sort).Take(5).Select(u => u.Cpu).ToArray() is { Length: 5 } c && c.SequenceEqual(c.OrderDescending()));
         return string.Join("\n", o);
     }
 

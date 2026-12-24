@@ -36,11 +36,13 @@ public sealed class Stitcher(int w, int h)
     /// 往下捲了幾個像素（往上是負的）；對不起來就是 0。每個小格投一票，所以閃個不停的廣告只佔幾票，蓋不過正文。
     int Shift(int[] f, List<List<int>> live)
     {
-        int far = (int)(h * .85); var few = Thin(live, 300).Select(l => Thin(l, 12).ToArray()).ToArray(); var rough = new List<(int V, int D)>(); for (int d = -far; d <= far; d++) if (d != 0) { int v = Votes(f, few, d, .8, out _); if (v > 0) rough.Add((v, d)); }
-        var fine = Thin(live, 900).Select(l => Thin(l, 60).ToArray()).ToArray(); var top = rough.OrderByDescending(r => r.V).ThenBy(r => Math.Abs(r.D)).Take(16).Select(r => (V: Votes(f, fine, r.D, .92, out int of), Of: of, r.D)).OrderByDescending(r => r.V).ThenBy(r => Math.Abs(r.D)).ToList(); if (top.Count == 0) return 0;
-        var best = top[0]; int next = top.Where(r => Math.Abs(r.D - best.D) > 2).Select(r => r.V).DefaultIfEmpty(0).Max();
-        return best.V >= Math.Min(3, best.Of) && best.V >= best.Of * .2 && best.V > 0 && (best.V >= next * 1.5 || best.V >= best.Of * .75) ? best.D : 0; // 要明顯贏過第二名，寧可說接不上也不要接錯
+        int far = (int)(h * .85); var few = Thin(live, 300).Select(l => Thin(l, 12).ToArray()).ToArray(); var rough = new List<(int V, double Score, int D)>(); for (int d = -far; d <= far; d++) if (d != 0) { int v = Votes(f, few, d, .8, out int all); if (v > 0) rough.Add((v, Score((v, all, d)), d)); }
+        var fine = Thin(live, 900).Select(l => Thin(l, 60).ToArray()).ToArray(); var top = rough.OrderByDescending(r => r.V).ThenBy(r => Math.Abs(r.D)).Take(16).Union(rough.OrderByDescending(r => r.Score).ThenBy(r => Math.Abs(r.D)).Take(16)).Select(r => (V: Votes(f, fine, r.D, .92, out int of), Of: Math.Max(1, of), r.D)).OrderByDescending(r => r.Of >= 12 && r.V >= r.Of * .95).ThenByDescending(Score).ThenBy(r => Math.Abs(r.D)).ToList(); if (top.Count == 0) return 0;
+        var best = top[0]; double next = top.Where(r => Math.Abs(r.D - best.D) > 2).Select(Score).DefaultIfEmpty(0).Max();
+        return best.V >= Math.Min(3, best.Of) && best.V >= best.Of * .2 && best.V > 0 && (Score(best) >= next * 1.5 || best.V >= best.Of * .75) ? best.D : 0; // 要明顯贏過第二名，寧可說接不上也不要接錯
     }
+    /// 票數再乘上命中比例的三次方：清單的版面會重複，捲得少的錯答案重疊多、票也多，但只中一半；對的答案票少卻幾乎全中。幾乎全中的（至少 12 格）永遠優先。
+    static double Score((int V, int Of, int D) r) => r.V * Math.Pow((double)r.V / r.Of, 3);
     int Votes(int[] f, int[][] cells, int d, double need, out int of)
     {
         int yes = 0, move = d * w; of = 0; foreach (var c in cells) { int hit = 0, all = 0; foreach (var p in c) { int q = p + move; if (q < 0 || q >= last.Length) continue; all++; if (Diff(f[p], last[q]) <= 30) hit++; } if (all < 5 || all < c.Length * .6) continue; of++; if (hit >= all * need) yes++; }
@@ -61,6 +63,11 @@ sealed class ScreenGrab(int x, int y, int w, int h) : IDisposable
             for (int i = 0; i < px.Length; i++) px[i] &= 0xFFFFFF; return true;
         }
         finally { Native.ReleaseDC(0, screen); }
+    }
+    /// 等畫面停下來再開始，不然電腦忙的時候第一張會拍到還沒收掉的視窗。畫面一直在動就最多等一秒半。
+    public async Task Settle()
+    {
+        var (a, b) = (new int[w * h], new int[w * h]); Into(a); for (int i = 0, calm = 0; i < 15 && calm < 2; i++) { await Task.Delay(100); int off = await Task.Run(() => { Into(b); int n = 0; for (int k = 0; k < a.Length; k += 7) if (a[k] != b[k]) n++; return n; }); calm = off < a.Length / 7 / 200 ? calm + 1 : 0; (a, b) = (b, a); }
     }
     public void Dispose() { if (bmp != 0) Native.DeleteObject(bmp); if (mem != 0) Native.DeleteDC(mem); bmp = mem = 0; }
 }

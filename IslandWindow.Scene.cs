@@ -93,6 +93,12 @@ public partial class IslandWindow
     internal async Task<string> PokeScene()
     {
         var o = new List<string>(); void Check(string n, bool ok, string info = "") => o.Add((ok ? "通過 " : "失敗 ") + n + " " + info); pop = null; urgent.Clear(); pops.Clear(); popTimer.Stop();
+        // 先準備好再展開：碰一下就離開要收乾淨，展開後要按得到
+        keepUntil = default; Settle(); await Task.Delay(500); warmTest = true; tab = Tab.Control; Warm(); Check("碰到時先排好版、還看不到", warm == Tab.Control && look == Look.Compact && Full.Opacity < .01 && !Full.IsHitTestVisible); Cool(); Check("離開就收乾淨", warm == null && Full.Visibility == Visibility.Collapsed); Warm(); Open(null); await Task.Delay(500); Check("展開後看得到也按得到", look == Look.Full && Full.Opacity == 1 && Full.IsHitTestVisible && warm == null); Warm(); Check("展開時不會重複準備", warm == null);
+        await ReadSound(); Check("背景讀音量", volume >= 0 && VBar.Value == volume && VText.Text == XText.Text, VText.Text); warmTest = false; keepUntil = default; Settle(); await Task.Delay(300); Check("收起來後不佔畫面", Full.Visibility == Visibility.Collapsed);
+        // 收到一半又展開（滑鼠快速進出），內容不能不見
+        var gone = new List<int>(); foreach (int gap in new[] { 0, 15, 40, 70, 95, 110, 130 }) { Open(Tab.Control); await Task.Delay(400); keepUntil = default; Settle(); await Task.Delay(gap); Open(Tab.Control); await Task.Delay(450); if (!Full.IsVisible || Full.Opacity < 1) gone.Add(gap); }
+        Check("快速收起又展開不會變空的", gone.Count == 0, string.Join(",", gone)); keepUntil = default; Settle(); await Task.Delay(300);
         // 截圖標註：假螢幕是真螢幕的兩倍大，確認座標有換算
         double W = SystemParameters.PrimaryScreenWidth, H = SystemParameters.PrimaryScreenHeight; int w = (int)(W * 2), h = (int)(H * 2); var px = new int[w * h]; var rnd = new Random(5); for (int i = 0; i < px.Length; i++) px[i] = rnd.Next(1 << 24); var own = new Settings { MarkTool = MarkTool.Mosaic, MarkSize = 0 }; var m = new MarkWindow(px, w, h, own);
         int[] Out(out int ow, out int oh) { var b = m.Render(); (ow, oh) = (b.PixelWidth, b.PixelHeight); var a = new int[ow * oh]; b.CopyPixels(a, ow * 4, 0); for (int i = 0; i < a.Length; i++) a[i] &= 0xFFFFFF; return a; }

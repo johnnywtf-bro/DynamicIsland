@@ -60,8 +60,8 @@ public partial class IslandWindow : Window
         demo = Environment.GetCommandLineArgs().Contains("--shots");
 
         Island.SizeChanged += (_, _) => Shape();
-        Island.MouseEnter += (_, _) => Hover(true); Island.MouseLeave += (_, _) => Hover(false);
-        hover.Tick += (_, _) => { hover.Stop(); bool ask = look == Look.Banner && pop?.Do != null; if (Island.IsMouseOver) { if (ask) popTimer.Stop(); /* 有按鈕的橫幅要讓人按得到，不能一碰就展開 */ else if (cfg.OpenOnHover && (look is Look.Compact or Look.Banner)) Open(pop?.Tab); } else { if (ask && !popTimer.IsEnabled) { popTimer.Interval = TimeSpan.FromSeconds(2); popTimer.Start(); } TryClose(); } };
+        Island.MouseEnter += (_, _) => { Hover(true); Warm(); }; Island.MouseLeave += (_, _) => { Hover(false); Cool(); }; still.Tick += (_, _) => { still.Stop(); if (look != Look.Full && warm == null && !rec.Running && longEnd == null) Native.FullSpeed(false); };
+        hover.Tick += (_, _) => { hover.Stop(); bool ask = look == Look.Banner && pop?.Do != null; if (MouseOver) { if (ask) popTimer.Stop(); /* 有按鈕的橫幅要讓人按得到，不能一碰就展開 */ else if (cfg.OpenOnHover && (look is Look.Compact or Look.Banner)) Open(pop?.Tab); } else { if (ask && !popTimer.IsEnabled) { popTimer.Interval = TimeSpan.FromSeconds(2); popTimer.Start(); } TryClose(); } };
         Full.MouseLeftButtonDown += DragStart; Full.MouseMove += DragMoveX; Full.MouseLeftButtonUp += (_, _) => { if (Full.IsMouseCaptured) { Full.ReleaseMouseCapture(); cfg.Save(); } };
         Island.MouseLeftButtonUp += (_, _) => { if (look is Look.Compact or Look.Banner) Open(pop?.Tab); };
         Gear.Click += (_, _) => OpenSettings();
@@ -156,7 +156,7 @@ public partial class IslandWindow : Window
     void Shape()
     {
         double w = Island.ActualWidth, h = Island.ActualHeight, r = Math.Min(h / 2, 28); if (w < 3 || h < 3) return;
-        Island.CornerRadius = new(r); Body.Clip = new RectangleGeometry(new(0, 0, w - 2, h - 2), r - 1, r - 1);
+        if (Island.CornerRadius.TopLeft != r) Island.CornerRadius = new(r); Body.Clip = new RectangleGeometry(new(0, 0, w - 2, h - 2), r - 1, r - 1);
     }
 
     double dragFrom, offsetFrom;
@@ -190,13 +190,14 @@ public partial class IslandWindow : Window
 
     void Show(Look next)
     {
-        look = next; RefreshCompact();
+        var was = look; look = next; RefreshCompact();
         var (w, h) = next switch
         {
             Look.Full => (500.0, PageHeight()), Look.Banner => (pop?.Do != null ? 440 : 366, 58), Look.Mini => (compactWidth, 26), Look.Hidden => (60, 10), _ => (compactWidth, 36)
         };
         Banner.Width = pop?.Do != null ? 404 : 330; Show(BAct, pop?.Do != null); BAct.Content = pop?.Act;
-        if (next == Look.Full) Full.Height = fullHeight = h - 2;
+        if (next == Look.Full) { Full.Height = fullHeight = h - 2; Full.IsHitTestVisible = true; Full.Visibility = Visibility.Visible; Hold(); UpdateLayout(); } // 先排好版再開始動
+        else { warm = null; if (next != was) Hold(); }
         bool grow = h > Island.ActualHeight;
         var ease = grow ? (IEasingFunction)new BackEase { Amplitude = cfg.Bouncy ? .28 : 0, EasingMode = EasingMode.EaseOut } : new CubicEase { EasingMode = EasingMode.EaseOut };
         var time = TimeSpan.FromMilliseconds(grow ? 360 : 260);
@@ -223,11 +224,12 @@ public partial class IslandWindow : Window
     }
     void Refit() { if (look == Look.Full && Math.Abs(PageHeight() - 2 - fullHeight) > 2) Show(Look.Full); }
 
+    static readonly HashSet<FrameworkElement> shown = [];
     static void Layer(FrameworkElement e, bool on)
     {
-        if (on) e.Visibility = Visibility.Visible;
+        if (on) { shown.Add(e); e.Visibility = Visibility.Visible; } else shown.Remove(e);
         var a = new DoubleAnimation(on ? 1 : 0, TimeSpan.FromMilliseconds(on ? 220 : 110)) { BeginTime = TimeSpan.FromMilliseconds(on ? 90 : 0) };
-        if (!on) a.Completed += (_, _) => { if (e.Opacity < .05) e.Visibility = Visibility.Collapsed; };
+        if (!on) a.Completed += (_, _) => { if (!shown.Contains(e) && e.Opacity < .05) e.Visibility = Visibility.Collapsed; }; // 淡出到一半又被叫回來就別藏，不然會展開成空的
         e.BeginAnimation(OpacityProperty, a);
     }
 
@@ -238,14 +240,29 @@ public partial class IslandWindow : Window
     {
         if (!enabled) { enabled = true; }
         if (guide >= 0) { if (t != null && pop == null) EndGuide(); else if (guide == 1 && guideLeft) GuideTo(2); }
-        popTimer.Stop(); pop = null; keepUntil = Island.IsMouseOver ? default : DateTime.Now.AddSeconds(6); // 用快捷鍵開的，滑鼠不在上面也先留著
+        popTimer.Stop(); pop = null; keepUntil = MouseOver ? default : DateTime.Now.AddSeconds(6); // 用快捷鍵開的，滑鼠不在上面也先留著
         if (t is { } id) tab = id == Tab.Remind ? Tab.Today : id;
-        Select(tab); Show(Look.Full); Refresh();
+        bool ready = warm == tab; warm = null; if (!ready) Select(tab); RefreshPage(); Show(Look.Full);
     }
+
+    // ───────── 讓動畫順 ─────────
+    readonly DispatcherTimer still = new() { Interval = TimeSpan.FromMilliseconds(480) }; Tab? warm;
+    bool Moving => still.IsEnabled;
+    bool MouseOver => !demo && Island.IsMouseOver; // 測試時使用者可能正在用滑鼠，不能算進去
+    /// 動態島從來不是最前面的視窗，Windows 會把它丟到省電的小核慢慢畫。動畫和展開的時候請它全速，收起來就還回去。
+    void Hold() { Native.FullSpeed(true); still.Stop(); still.Start(); }
+    /// 滑鼠一碰到就先在底下排版好，等真的展開時就不會頓一下。
+    void Warm()
+    {
+        if (demo && !warmTest || look != Look.Compact || !cfg.OpenOnHover || pop != null || guide >= 0 || warm != null || !enabled) return;
+        Select(tab); RefreshPage(); Full.IsHitTestVisible = false; Full.Height = Math.Max(0, PageHeight() - 2); Full.BeginAnimation(OpacityProperty, null); Full.Opacity = .004; shown.Add(Full); Full.Visibility = Visibility.Visible; Hold(); UpdateLayout(); warm = tab;
+    }
+    void Cool() { if (warm == null) return; warm = null; if (look == Look.Full) return; shown.Remove(Full); Full.Opacity = 0; Full.Visibility = Visibility.Collapsed; Hold(); }
+    bool warmTest;
 
     void TryClose()
     {
-        if (look != Look.Full || Island.IsMouseOver || Full.IsMouseCaptured || Mouse.Captured is SlideBar || guide >= 0 && guide != 1 || tab == Tab.Phone && phone.Running && !phone.Seen && DateTime.Now < phoneHold || typing || asking != null || dragOut || DateTime.Now < dragOver || DateTime.Now < keepUntil) return;
+        if (look != Look.Full || MouseOver || Full.IsMouseCaptured || Mouse.Captured is SlideBar || guide >= 0 && guide != 1 || tab == Tab.Phone && phone.Running && !phone.Seen && DateTime.Now < phoneHold || typing || asking != null || dragOut || DateTime.Now < dragOver || DateTime.Now < keepUntil) return;
         guideLeft = true; Settle(); NextPop();
     }
 
@@ -259,7 +276,7 @@ public partial class IslandWindow : Window
         if (inside.Count > 1) foreach (var p in inside) SubTabs.Children.Add(Chip(tabs.First(x => x.Id == p).Name, () => Select(p), p == t));
         if (typing) StopTyping(); sys.WatchRouter = t == Tab.Net; ForgetEnd(); if (t == Tab.Phone) FillPhone(); if (t == Tab.Note) { noteSay = ""; noteGone = null; FillNotes(); } if (t == Tab.Mixer) ReadMixer(); if (t == Tab.Net) FillNet(); if (t == Tab.Record) FillRecord(); if (t == Tab.Search) { _ = search.Warm(); Find(); }
         if (t == Tab.Notice) FillNotices(); if (t == Tab.Clip) FillClips(); if (t == Tab.Download) FillDownloads(); if (t == Tab.Today) { FillTodos(); DrawComposer(); } if (t == Tab.Shelf) { toolStep = ""; FillShelf(); } if (t == Tab.Procs) StartProcs(); if (t == Tab.Control) ReadControls(); if (t is Tab.Timer or Tab.Game) RefreshPage();
-        if (look == Look.Full) { Show(Look.Full); Refresh(); }
+        if (look == Look.Full) { RefreshPage(); Show(Look.Full); }
     }
 
     void Push(Pop p)
@@ -294,7 +311,7 @@ public partial class IslandWindow : Window
         net.Host = cfg.PingHost; phone.Expire(); Nag(); Remind(); Playing(); Count(); Power(); Refresh();
     }
 
-    void Refresh() { if (look is Look.Compact or Look.Mini) { var w = compactWidth; RefreshCompact(); if (w != compactWidth) Show(look); } else if (look == Look.Full) RefreshPage(); }
+    void Refresh() { if (look is Look.Compact or Look.Mini) { var w = compactWidth; RefreshCompact(); if (w != compactWidth) Show(look); } else if (look == Look.Full && !Moving) RefreshPage(); }
 
     static readonly Brush Edge = Paint.Of("#26FFFFFF");
     double compactWidth = 190, idleWidth = 0;
@@ -528,6 +545,7 @@ public partial class IslandWindow : Window
     // ───────── 開發用：用假資料把每一頁拍成圖 ─────────
     public async Task TakeShots(string dir)
     {
+        if (Environment.GetEnvironmentVariable("DI_SMOOTH") == "1") { await MeasureSmooth(dir); return; }
         Directory.CreateDirectory(dir); await Task.Delay(4000);
         void Save(string name)
         {
@@ -546,10 +564,10 @@ public partial class IslandWindow : Window
         cfg.Reminders = [new() { Text = "交影像處理作業", At = DateTime.Now.AddDays(3).AddHours(5), Early = 60 }, new() { Text = "影像處理課", At = DateTime.Now.AddHours(20), Repeat = Repeat.Weekly }, new() { Text = "關火", At = DateTime.Now.AddMinutes(-2), Done = true }];
         cfg.Shelf = [Environment.ProcessPath!, @"C:\Windows\notepad.exe", @"C:\Windows", @"C:\Windows\Web\Wallpaper\Windows\img0.jpg", @"C:\Windows\win.ini"]; blue.Items = [new("", "soundcore V20i", true, 70), new("", "無線滑鼠", false, -1)]; FillBlue();
         Bubble("我的顯卡現在會太熱嗎？", true); Bubble("現在 49 度，很正常。超過 85 度我會主動提醒你。", false); ShowSnip("Image segmentation is the process of partitioning a digital image into multiple regions."); stats.Fake();
-        await ShotsLink(Save); await ShotsScene(Save, dir); FakePlus(); foreach (var t in tabs) { if (t.Id == Tab.Timer) { Open(t.Id); await Task.Delay(700); Save("tab-Timer-idle"); timer.Start("番茄鐘", TimeSpan.FromMinutes(25)); }
+        bool pics = Environment.GetEnvironmentVariable("DI_PART") != "test"; if (pics) { await ShotsLink(Save); await ShotsScene(Save, dir); } FakePlus(); if (pics) foreach (var t in tabs) { if (t.Id == Tab.Timer) { Open(t.Id); await Task.Delay(700); Save("tab-Timer-idle"); timer.Start("番茄鐘", TimeSpan.FromMinutes(25)); }
             Open(t.Id); keepUntil = DateTime.Now.AddMinutes(1); await Task.Delay(t.Id == Tab.Procs ? 4500 : 900); Refresh(); await Task.Delay(100); Save("tab-" + t.Id); }
         Settle(); await Task.Delay(600); Save("compact-timer");
-        await ShotsPlus(Save); timer.Stop(); media.Current = null; downloads.Items = []; cfg.IdleItems = ["Time", "Weather", "Cpu", "Ram", "Net", "Battery"]; cfg.Accent = "#FF6B9E"; cfg.Background = "#1B1030"; ApplySettings(); await Task.Delay(700); Save("compact-custom");
+        if (pics) await ShotsPlus(Save); timer.Stop(); media.Current = null; downloads.Items = []; cfg.IdleItems = ["Time", "Weather", "Cpu", "Ram", "Net", "Battery"]; cfg.Accent = "#FF6B9E"; cfg.Background = "#1B1030"; ApplySettings(); await Task.Delay(700); Save("compact-custom");
         int[] fake = new int[600 * 400]; for (int i = 0; i < fake.Length; i++) fake[i] = (i % 600 * 255 / 600) << 16 | (i / 600 * 255 / 400) << 8 | 160; var sn = new SnipWindow(fake, 600, 400).Preview(new Rect(300, 200, 500, 240));
         using (var f = File.Create(Path.Combine(dir, "snip.png"))) { var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(sn)); enc.Save(f); }
         OpenSettings(); File.WriteAllText(Path.Combine(dir, "place.txt"), $"島中心 {Left + Width / 2:0} 半寬 240，設定視窗 {settings!.Left:0},{settings.Top:0} 寬 {settings.Width:0}，螢幕 {SystemParameters.WorkArea.Width:0}x{SystemParameters.WorkArea.Height:0}"); await settings!.Shots(dir);

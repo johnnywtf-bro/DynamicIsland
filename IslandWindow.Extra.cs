@@ -89,10 +89,10 @@ public partial class IslandWindow
     readonly Dictionary<string, Button> quick = new(); double wantLight = -1; bool lightBusy;
     void BuildNewPages()
     {
-        VMute.Click += (_, _) => { Audio.Muted = !Audio.Muted; ReadControls(); };
-        VBar.Changed += (v, _) => { Audio.Volume = v; if (Audio.Muted && v > 0) Audio.Muted = false; VText.Text = $"{v:0}%"; };
+        VMute.Click += (_, _) => FlipMute();
+        VBar.Changed += (v, _) => SetVolume(v);
         LBar.Changed += (v, _) => { LText.Text = $"{v:0}%"; wantLight = v; PushLight(); };
-        Quick("Mic", "\uE720", "麥克風", () => { if (Audio.MicMuted is { } m) Audio.MicMuted = !m; ReadControls(); });
+        Quick("Mic", "\uE720", "麥克風", FlipMic);
         Quick("Shot", "\uE7A8", "截圖標註", StartMark);
         Quick("Rec", "\uE7C8", "錄影", () => Select(Tab.Record));
         Quick("Task", "\uE9D9", "工作管理員", () => Run("taskmgr.exe"));
@@ -112,13 +112,38 @@ public partial class IslandWindow
     void TuckAway() { keepUntil = default; if (typing) StopTyping(); Settle(); }
     static bool Run(string target) { try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); return true; } catch (Exception e) { Log.Write("打不開 " + target, e); return false; } }
 
+    // 問 Windows 音量在電腦忙的時候要一百毫秒，所以讀和寫都在背景做，畫面先照使用者按的變
+    double volume = -1, wantVolume = -1; bool muted, soundBusy, soundReading; bool? wantMute, micMuted; int soundTurn;
+    void SetVolume(double v) { volume = wantVolume = v; if (muted && v > 0) { muted = false; wantMute = false; } DrawSound(); PushSound(); }
+    void FlipMute() { muted = !muted; wantMute = muted; DrawSound(); PushSound(); }
+    async void FlipMic() { if (micMuted is not { } m) return; micMuted = !m; soundTurn++; DrawMic(); await Task.Run(() => Audio.MicMuted = !m); soundTurn++; }
+    /// 拖拉時只送最後一個值。
+    async void PushSound()
+    {
+        soundTurn++; if (soundBusy) return; soundBusy = true;
+        while (wantVolume >= 0 || wantMute != null) { var (v, m) = (wantVolume, wantMute); wantVolume = -1; wantMute = null; await Task.Run(() => { if (m == true) Audio.Muted = true; if (v >= 0) Audio.Volume = v; if (m == false) Audio.Muted = false; }); }
+        soundBusy = false; soundTurn++;
+    }
+    async Task ReadSound()
+    {
+        if (soundReading) return; soundReading = true; int turn = soundTurn; try { var (v, m, mic) = await Task.Run(() => (Audio.Volume, Audio.Muted, Audio.MicMuted)); if (turn != soundTurn || soundBusy) return; (volume, muted, micMuted) = (v, m, mic); DrawSound(); DrawMic(); } finally { soundReading = false; } // 讀的時候使用者又調了，就不要用舊的蓋掉
+    }
+    void DrawSound()
+    {
+        foreach (var (bar, text, b, all) in new[] { (VBar, VText, VMute, "靜音"), (XBar, XText, XMute, "全部靜音") })
+        {
+            bar.Value = Math.Max(0, volume); bar.IsEnabled = b.IsEnabled = volume >= 0; text.Text = volume < 0 ? "—" : muted ? "靜音" : $"{volume:0}%";
+            b.Content = muted || volume == 0 ? "\uE74F" : "\uE767"; b.Foreground = muted ? Paint.Red : Paint.Ink; b.ToolTip = muted ? "取消靜音" : all;
+        }
+    }
+    void DrawMic()
+    {
+        var s = (StackPanel)quick["Mic"].Content; quick["Mic"].IsEnabled = micMuted != null; ((TextBlock)s.Children[0]).Foreground = micMuted == true ? Paint.Red : Paint.Green; ((TextBlock)s.Children[1]).Text = micMuted == null ? "沒有麥克風" : micMuted == true ? "麥克風已關" : "麥克風開著";
+    }
+
     void ReadControls()
     {
-        double v = Audio.Volume; bool mute = Audio.Muted; VBar.Value = Math.Max(0, v); VBar.IsEnabled = VMute.IsEnabled = v >= 0;
-        if (!VBar.IsMouseCaptured) VText.Text = v < 0 ? "—" : mute ? "靜音" : $"{v:0}%";
-        VMute.Content = mute || v == 0 ? "\uE74F" : "\uE767"; VMute.Foreground = mute ? Paint.Red : Paint.Ink; VMute.ToolTip = mute ? "取消靜音" : "靜音";
-        var mic = Audio.MicMuted; var s = (StackPanel)quick["Mic"].Content; quick["Mic"].IsEnabled = mic != null;
-        ((TextBlock)s.Children[0]).Foreground = mic == true ? Paint.Red : Paint.Green; ((TextBlock)s.Children[1]).Text = mic == null ? "沒有麥克風" : mic == true ? "麥克風已關" : "麥克風開著";
+        _ = ReadSound();
         if (LBar.IsMouseCaptured || lightBusy) return;
         Task.Run(Brightness.Get).ContinueWith(t => Dispatcher.BeginInvoke(() =>
         {
@@ -150,7 +175,9 @@ public partial class IslandWindow
         add.Click += (_, _) => { OpenSettings(); settings!.Go("捷徑"); }; if (cfg.Shortcuts.Count < 12) LShort.Children.Add(add);
     }
 
-    static BitmapSource? ShortcutIcon(string path)
+    static readonly Dictionary<string, BitmapSource?> iconCache = new(StringComparer.OrdinalIgnoreCase);
+    static BitmapSource? ShortcutIcon(string path) { if (iconCache.TryGetValue(path, out var hit)) return hit; if (iconCache.Count > 200) iconCache.Clear(); return iconCache[path] = LoadIcon(path); }
+    static BitmapSource? LoadIcon(string path)
     {
         try
         {

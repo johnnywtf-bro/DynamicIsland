@@ -30,11 +30,11 @@ public partial class IslandWindow
     /// 使用者自己捲，我們負責拍和接。回傳接好的圖和他按了什麼。
     async Task<(BitmapSource?, MarkEnd)> LongShot(Int32Rect r)
     {
-        double k = Native.GetSystemMetrics(0) / SystemParameters.PrimaryScreenWidth; var end = longEnd = new(); var masks = new List<IntPtr> { hwnd }; masks.AddRange(stuck.Select(p => new WindowInteropHelper(p).Handle));
+        double k = Native.GetSystemMetrics(0) / SystemParameters.PrimaryScreenWidth; var end = longEnd = new(); Hold(); var masks = new List<IntPtr> { hwnd }; masks.AddRange(stuck.Select(p => new WindowInteropHelper(p).Handle));
         var (frame, panel, say, info, view) = LongPanel(r, k, a => end.TrySetResult(a)); foreach (var h in masks) Native.SetWindowDisplayAffinity(h, 0x11); Native.RegisterHotKey(hwnd, EscKey, 0, 0x1B); Stitcher st = new(r.Width, r.Height);
         try
         {
-            await Task.Delay(260); using var cam = new ScreenGrab(r.X, r.Y, r.Width, r.Height); var px = new int[r.Width * r.Height]; int lost = 0, shown = 0; DateTime drawn = default;
+            await Task.Delay(200); using var cam = new ScreenGrab(r.X, r.Y, r.Width, r.Height); await cam.Settle(); var px = new int[r.Width * r.Height]; int lost = 0, shown = 0; DateTime drawn = default;
             while (!end.Task.IsCompleted)
             {
                 var got = await Task.Run(() => cam.Into(px) ? st.Add(px) : Stitcher.Step.Same); lost = got == Stitcher.Step.Lost ? lost + 1 : got == Stitcher.Step.Moved ? 0 : lost;
@@ -76,8 +76,8 @@ public partial class IslandWindow
         // 真的拍螢幕：捲動島上的筆記清單，邊捲邊接，再和一次畫完的整份清單比
         var tmp = Path.Combine(Path.GetTempPath(), $"island-notes-{Environment.ProcessId}.txt"); notes = new(tmp); try
         {
-            for (int i = 0; i < 28; i++) notes.Add($"第 {i + 1} 則　{(i * 7919 + 31) % 9973} 影像分割 {(char)('A' + i % 26)}{i * 137} 的重點" + (i % 3 == 0 ? "\n第二行 " + i * 31 : ""), DateTime.Now.AddMinutes(-i)); pop = null; Open(Tab.Note); keepUntil = DateTime.Now.AddMinutes(2); await Task.Delay(900); UpdateLayout();
-            var sv = (ScrollViewer)LNote.Parent; var at = sv.PointToScreen(new(0, 0)); int gw = (int)((sv.ActualWidth - 14) * k), gh = (int)(sv.ActualHeight * k); using var cam = new ScreenGrab((int)Math.Ceiling(at.X), (int)Math.Ceiling(at.Y), gw, gh - 2); var st = new Stitcher(gw, gh - 2); var px = new int[gw * (gh - 2)]; int lost = 0; var sw = System.Diagnostics.Stopwatch.StartNew(); double work = 0; int times = 0;
+            for (int i = 0; i < 28; i++) notes.Add($"第 {i + 1} 則　{(i * 7919 + 31) % 9973} 影像分割 {(char)('A' + i % 26)}{i * 137} 的重點" + (i % 3 == 0 ? "\n第二行 " + i * 31 : ""), DateTime.Now.AddMinutes(-i)); pop = null; var slow = System.Diagnostics.Stopwatch.StartNew(); Open(Tab.Note); keepUntil = DateTime.Now.AddMinutes(2); while (slow.ElapsedMilliseconds < 3000 && (Full.Opacity < 1 || Math.Abs(Island.ActualWidth - 500) > 1 || Moving)) await Task.Delay(10); Check("展開不會拖很久", slow.ElapsedMilliseconds < 900, $"{slow.ElapsedMilliseconds}ms"); await Task.Delay(200); UpdateLayout();
+            var sv = (ScrollViewer)LNote.Parent; var at = sv.PointToScreen(new(0, 0)); int gw = (int)((sv.ActualWidth - 14) * k), gh = (int)(sv.ActualHeight * k); using var cam = new ScreenGrab((int)Math.Ceiling(at.X), (int)Math.Ceiling(at.Y), gw, gh - 2); await cam.Settle(); var st = new Stitcher(gw, gh - 2); var px = new int[gw * (gh - 2)]; int lost = 0; var sw = System.Diagnostics.Stopwatch.StartNew(); double work = 0; int times = 0;
             for (double v = 0; ; v += 45 + times % 4 * 15) { sv.ScrollToVerticalOffset(v); await Task.Delay(70); var t0 = sw.Elapsed; cam.Into(px); if (st.Add(px) == Stitcher.Step.Lost) lost++; work += (sw.Elapsed - t0).TotalMilliseconds; times++; if (v > sv.ScrollableHeight) break; }
             int want = (int)Math.Round((sv.ScrollableHeight + sv.ActualHeight) * k) - 2; Put("long.png", Join(st)); Check("真的捲動真的接", lost == 0 && Math.Abs(st.Height - want) <= 4, $"{st.Width}×{st.Height}，應該 {want}，拍 {times} 次、接不上 {lost} 次，每次 {work / times:0.0}ms");
         }

@@ -20,8 +20,8 @@ public partial class IslandWindow
 
     void BuildPlusPages()
     {
-        XMute.Click += (_, _) => { Audio.Muted = !Audio.Muted; ReadMixer(); };
-        XBar.Changed += (v, _) => { Audio.Volume = v; if (Audio.Muted && v > 0) Audio.Muted = false; XText.Text = $"{v:0}%"; };
+        XMute.Click += (_, _) => FlipMute();
+        XBar.Changed += (v, _) => SetVolume(v);
 
         NCopy.Click += (_, _) => { bool ok = clips.CopyBack(new(NetReport(), null, DateTime.Now)); NCopy.Content = ok ? "已複製" : "再按一次"; };
         NClear.Click += (_, _) => { net.Clear(); FillNet(); Refit(); };
@@ -59,8 +59,7 @@ public partial class IslandWindow
 
     async void ReadMixer()
     {
-        double v = Audio.Volume; bool mute = Audio.Muted; XBar.Value = Math.Max(0, v); XBar.IsEnabled = XMute.IsEnabled = v >= 0; if (!XBar.IsMouseCaptured) XText.Text = v < 0 ? "—" : mute ? "靜音" : $"{v:0}%";
-        XMute.Content = mute || v == 0 ? "\uE74F" : "\uE767"; XMute.Foreground = mute ? Paint.Red : Paint.Ink; XMute.ToolTip = mute ? "取消靜音" : "全部靜音";
+        _ = ReadSound();
         if (mixBusy || Mouse.Captured is SlideBar) return; mixBusy = true;
         try
         {
@@ -221,7 +220,7 @@ public partial class IslandWindow
             int rw = Math.Min(w, Math.Max(x.Width, 160)), rh = Math.Min(h, Math.Max(x.Height, 120)); area = new(Math.Min(x.X, w - rw), Math.Min(x.Y, h - rh), rw, rh); // 太小的影片很多顯示卡編不出來
         }
         else TuckAway();
-        if (cfg.RecordHideIsland) Native.SetWindowDisplayAffinity(hwnd, 0x11);
+        Hold(); if (cfg.RecordHideIsland) Native.SetWindowDisplayAffinity(hwnd, 0x11);
         if (rec.Start(new(area, cfg.RecordGif, (int)cfg.RecordFps, cfg.RecordSound, cfg.RecordMic, cfg.RecordFolder == "" ? Recorder.DefaultFolder : cfg.RecordFolder)) is { } no) { Native.SetWindowDisplayAffinity(hwnd, 0); Push(new("\uE7BA", "不能開始錄影", no, Paint.Red, 7, true, Tab.Record)); }
     }
 
