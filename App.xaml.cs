@@ -18,6 +18,7 @@ public partial class App : Application
 
         if (e.Args is ["--selftest-record", var rec]) { Shutdown(SelfTest.RunRecord(rec)); return; }
         if (e.Args is ["--selftest-files", var fdir]) { Shutdown(SelfTest.RunFiles(fdir)); return; }
+        if (e.Args is ["--selftest-link", var ldir]) { Shutdown(SelfTest.RunLink(ldir)); return; }
         if (e.Args is ["--selftest-online", var on]) { Shutdown(SelfTest.RunOnline(on)); return; }
         if (e.Args is ["--selftest-ai", var ans]) { Shutdown(SelfTest.RunAi(ans)); return; }
 

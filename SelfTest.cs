@@ -123,6 +123,14 @@ static class SelfTest
         File.WriteAllText(file, text); return text.Contains("影像") || text.Contains("圖像") ? 0 : 1;
     }
 
+    /// 畫幾個 QR Code，並在本機（127.0.0.1）開傳檔，讓外面的程式假裝手機和壞人。出現 stop 檔就結束。
+    public static int RunLink(string dir)
+    {
+        int k = 0; foreach (var t in new[] { "A", "http://192.168.1.2:52737/abcdefghijkmnpqrst/", "http://10.0.0.5:1/" + new string('x', 60), new string('q', 106), new string('w', 150), new string('z', 200), "中文也可以掃" }) { var m = Qr.Make(t); int n = m.GetLength(0); File.WriteAllText(Path.Combine(dir, $"qr{k++}.txt"), t + "\n" + string.Join("\n", Enumerable.Range(0, n).Select(y => string.Concat(Enumerable.Range(0, n).Select(x => m[y, x] ? '1' : '0'))))); }
+        using var p = new PhoneLink { Folder = Path.Combine(dir, "收"), Shared = [Path.Combine(dir, "給手機 a&b#1.bin"), Path.Combine(dir, "不存在.txt")] }; var got = new List<string>(); p.Received += f => { lock (got) got.Add("檔案 " + Path.GetFileName(f)); }; p.Texted += t => { lock (got) got.Add("文字 " + t); };
+        p.Start(System.Net.IPAddress.Loopback, 0); File.WriteAllText(Path.Combine(dir, "url.txt"), p.Url); var w = Stopwatch.StartNew(); while (w.Elapsed.TotalSeconds < 50 && !File.Exists(Path.Combine(dir, "stop"))) Thread.Sleep(100); File.WriteAllLines(Path.Combine(dir, "got.txt"), got); return 0;
+    }
+
     /// 把資料夾裡的每個檔案都跑過一遍，結果放在同一個資料夾；對不對由外面的程式比對。
     public static int RunFiles(string dir)
     {

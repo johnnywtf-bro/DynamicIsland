@@ -50,6 +50,8 @@ public sealed class Settings
     public string HotkeySnip { get; set; } = "";
     public string HotkeySearch { get; set; } = "";
     public string HotkeyRecord { get; set; } = "";
+    public string HotkeyNote { get; set; } = "";
+    public bool PhoneShare { get; set; } = true;                        // 手機可以下載暫存區的檔案
     // 網路、搜尋、剪貼簿
     public bool PopNetwork { get; set; } = true;
     public string SearchEngine { get; set; } = "https://www.google.com/search?q=";

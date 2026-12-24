@@ -14,10 +14,10 @@ public partial class IslandWindow
 {
     SettingsWindow? settings; internal event Action? SettingsChanged;
     /// Auto 是沒有自己指定時依序試的組合，被別的程式用走就換下一個。
-    internal static readonly (int Id, string Name, string Hint, string[] Auto)[] Keys = [(3, "快速搜尋", "找程式、檔案、計算", ["Ctrl+Alt+F", "Ctrl+Alt+S", "Ctrl+Alt+K"]), (1, "問 AI", "", ["Ctrl+Alt+Space", "Ctrl+Alt+I", "Ctrl+Alt+Q"]), (2, "抓畫面上的文字", "框一塊，再翻譯或解釋", ["Ctrl+Alt+O", "Ctrl+Alt+J", "Ctrl+Alt+Y"]), (4, "開始和停止錄影", "", ["Ctrl+Alt+R", "Ctrl+Alt+E", "Ctrl+Alt+U"])];
+    internal static readonly (int Id, string Name, string Hint, string[] Auto)[] Keys = [(3, "快速搜尋", "找程式、檔案、計算", ["Ctrl+Alt+F", "Ctrl+Alt+S", "Ctrl+Alt+K"]), (1, "問 AI", "", ["Ctrl+Alt+Space", "Ctrl+Alt+I", "Ctrl+Alt+Q"]), (2, "抓畫面上的文字", "框一塊，再翻譯或解釋", ["Ctrl+Alt+O", "Ctrl+Alt+J", "Ctrl+Alt+Y"]), (4, "開始和停止錄影", "", ["Ctrl+Alt+R", "Ctrl+Alt+E", "Ctrl+Alt+U"]), (5, "快速筆記", "記一行就存成文字檔", ["Ctrl+Alt+N", "Ctrl+Alt+W", "Ctrl+Alt+B"])];
     internal readonly Dictionary<int, string> HotkeyOf = new(); internal string SnipHotkey => HotkeyOf.GetValueOrDefault(2, "");
-    internal string WantKey(int id) => id switch { 1 => cfg.Hotkey, 2 => cfg.HotkeySnip, 3 => cfg.HotkeySearch, _ => cfg.HotkeyRecord };
-    internal void SetKey(int id, string s) { if (id == 1) cfg.Hotkey = s; else if (id == 2) cfg.HotkeySnip = s; else if (id == 3) cfg.HotkeySearch = s; else cfg.HotkeyRecord = s; }
+    internal string WantKey(int id) => id switch { 1 => cfg.Hotkey, 2 => cfg.HotkeySnip, 3 => cfg.HotkeySearch, 5 => cfg.HotkeyNote, _ => cfg.HotkeyRecord };
+    internal void SetKey(int id, string s) { if (id == 1) cfg.Hotkey = s; else if (id == 2) cfg.HotkeySnip = s; else if (id == 3) cfg.HotkeySearch = s; else if (id == 5) cfg.HotkeyNote = s; else cfg.HotkeyRecord = s; }
     internal AiService Ai => ai; internal WeatherService WeatherInfo => weather;
 
     public void OpenSettings()
@@ -64,7 +64,7 @@ public partial class IslandWindow
         foreach (var (id, _, _, auto) in Keys.OrderBy(k => WantKey(k.Id) == ""))
             foreach (var name in WantKey(id) is { Length: > 0 } own ? [own] : auto)
                 if (!HotkeyOf.ContainsValue(name) && ParseHotkey(name) is { } k && Native.RegisterHotKey(hwnd, id, k.Mod | 0x4000, k.Vk)) { HotkeyOf[id] = name; break; }
-        string Tip(int id) => HotkeyOf.TryGetValue(id, out var k) ? $"（{k}）" : ""; ASnip.ToolTip = "框選畫面，抓出文字再翻譯或解釋" + Tip(2); AHint.Text = "問我任何事…" + Tip(1); SHint.Text = "找程式、檔案，或直接打算式" + Tip(3); return HotkeyOf.ContainsKey(asked);
+        string Tip(int id) => HotkeyOf.TryGetValue(id, out var k) ? $"（{k}）" : ""; ASnip.ToolTip = "框選畫面，抓出文字再翻譯或解釋" + Tip(2); AHint.Text = "問我任何事…" + Tip(1); SHint.Text = "找程式、檔案，或直接打算式" + Tip(3); QHint.Text = "記一行，按 Enter 就存好" + Tip(5); return HotkeyOf.ContainsKey(asked);
     }
     internal static (uint Mod, uint Vk)? ParseHotkey(string s)
     {
@@ -97,7 +97,7 @@ public partial class IslandWindow
         Quick("Rec", "\uE7C8", "錄影", () => Select(Tab.Record));
         Quick("Task", "\uE9D9", "工作管理員", () => Run("taskmgr.exe"));
         Quick("Lock", "\uE72E", "鎖定電腦", () => Native.LockWorkStation());
-        FillShortcuts(); FillPresets(); BuildMorePages(); BuildPlusPages();
+        FillShortcuts(); FillPresets(); BuildMorePages(); BuildPlusPages(); BuildLinkPages();
 
         TPlay.Click += (_, _) => { timer.Toggle(); RefreshTimer(); }; TAdd.Click += (_, _) => { timer.Add(TimeSpan.FromMinutes(1)); RefreshTimer(); }; TStop.Click += (_, _) => { timer.Stop(); RefreshTimer(); Refit(); };
     }

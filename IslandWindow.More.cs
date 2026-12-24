@@ -56,7 +56,7 @@ public partial class IslandWindow
         foreach (var f in files.Reverse()) { cfg.Shelf.RemoveAll(x => x.Equals(f, StringComparison.OrdinalIgnoreCase)); cfg.Shelf.Insert(0, f); }
         if (cfg.Shelf.Count > 60) cfg.Shelf.RemoveRange(60, cfg.Shelf.Count - 60); ShelfChanged();
     }
-    void ShelfChanged() { chosenFiles.RemoveAll(f => !cfg.Shelf.Contains(f)); cfg.Save(); FillShelf(); Refit(); }
+    void ShelfChanged() { SharePhone(); chosenFiles.RemoveAll(f => !cfg.Shelf.Contains(f)); cfg.Save(); FillShelf(); Refit(); }
 
     void DragSource(FrameworkElement e, Func<string[]> files, Action? click = null)
     {
@@ -192,15 +192,16 @@ public partial class IslandWindow
     }
     async void StartProcs()
     {
-        if (measuring) return; measuring = true;
+        if (measuring || endAsk != null) return; measuring = true;
         try
         {
             if (uses.Count == 0) { FillProcs(); await Task.Run(procs.Sample); await Task.Delay(800); } // CPU 要有前後兩次才算得出來
-            uses = await Task.Run(procs.Sample); if (tab == Tab.Procs) FillProcs();
+            uses = await Task.Run(procs.Sample); if (tab == Tab.Procs && endAsk == null) FillProcs();
         }
         catch (Exception e) { Log.Write("程式排行", e); }
         finally { measuring = false; }
     }
+    static UIElement Gap() { var b = new Border { Width = 32 }; DockPanel.SetDock(b, Dock.Right); return b; }
     void FillProcs()
     {
         LProcs.Children.Clear(); if (uses.Count == 0) { Empty(LProcs, "測量中…"); return; }
@@ -209,8 +210,10 @@ public partial class IslandWindow
         double max = Math.Max(1e-6, top.Max(Of)); double Of(ProcUse u) => sort switch { ProcSort.Cpu => u.Cpu, ProcSort.Gpu => u.Gpu > 0 ? u.Gpu : u.Vram / 1e12, _ => u.Memory };
         foreach (var u in top)
         {
+            if (endAsk?.Exe == u.Exe) { LProcs.Children.Add(EndRow(endAsk)); continue; }
             if (!icons.TryGetValue(u.Exe, out var ico)) icons[u.Exe] = ico = u.Path == "" ? null : ShortcutIcon(u.Path);
             var p = new DockPanel { Height = 40, ToolTip = u.Path == "" ? u.Exe : u.Path }; FrameworkElement i = ico != null ? new Image { Source = ico, Width = 22, Height = 22 } : new TextBlock { Text = "\uE950", FontFamily = (FontFamily)FindResource("Ico"), FontSize = 18, Width = 22, Foreground = Paint.Dim, VerticalAlignment = VerticalAlignment.Center }; i.Margin = new(4, 0, 12, 0); p.Children.Add(i);
+            if (ProcessService.CanEnd(u)) { var x = Tiny("\uE711", "結束這個程式", () => AskEnd(u)); x.Margin = new(4, 0, 0, 0); DockPanel.SetDock(x, Dock.Right); p.Children.Add(x); } else p.Children.Add(Gap());
             string main = sort switch { ProcSort.Cpu => $"{u.Cpu:0.0}%", ProcSort.Gpu => $"{u.Gpu:0}%", _ => Size(u.Memory) }, side = sort switch { ProcSort.Cpu => Size(u.Memory), ProcSort.Gpu => u.Vram > 0 ? "顯存 " + Size(u.Vram) : "", _ => $"CPU {u.Cpu:0.0}%" };
             var num = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Width = 100 }; var m = Txt(main, 13, null, true); m.TextAlignment = TextAlignment.Right; num.Children.Add(m); if (side != "") { var d = Txt(side, 11, Paint.Dim); d.TextAlignment = TextAlignment.Right; num.Children.Add(d); } DockPanel.SetDock(num, Dock.Right); p.Children.Add(num);
             var s = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; s.Children.Add(Txt(u.Name + (u.Count > 1 ? $"（{u.Count} 個）" : ""), 13)); var bar = new Grid { Height = 4, Margin = new(0, 4, 0, 0) }; bar.Children.Add(new Border { Background = Paint.Track, CornerRadius = new(2) }); double part = Math.Clamp(Of(u) / max, 0, 1); var fill = new Grid(); fill.ColumnDefinitions.Add(new() { Width = new(part, GridUnitType.Star) }); fill.ColumnDefinitions.Add(new() { Width = new(1 - part, GridUnitType.Star) }); bar.Children.Add(fill);

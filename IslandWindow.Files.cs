@@ -72,7 +72,7 @@ public partial class IslandWindow
     async void Work(string what, Func<Action<string>, CancellationToken, Task<string[]>> go, bool keepStep = false)
     {
         if (toolBusy != null) return; using var stop1 = toolBusy = new(); toolSay = what + "中…"; toolBad = false; toolNote = ""; DrawTools(); Refit(); string[]? made = null; DateTime told = default;
-        void Say(string s) { if (DateTime.UtcNow - told < TimeSpan.FromMilliseconds(120)) return; told = DateTime.UtcNow; Dispatcher.BeginInvoke(() => { toolSay = s; if (toolBusy != null && FTools.Children.Count > 0 && FTools.Children[0] is TextBlock t) t.Text = s; }); }
+        void Say(string s) { if (DateTime.UtcNow - told < TimeSpan.FromMilliseconds(120)) return; told = DateTime.UtcNow; Dispatcher.BeginInvoke(() => { if (toolBusy != stop1) return; toolSay = s; if (FTools.Children.Count > 0 && FTools.Children[0] is TextBlock t) t.Text = s; }); }
         try { made = await Task.Run(() => go(Say, stop1.Token)); toolSay = Join("做好了", toolNote); }
         catch (OperationCanceledException) { toolSay = "已停止"; toolBad = true; }
         catch (Exception e) { if (e is not FileToolException) Log.Write("檔案小工具", e); toolSay = Plain(e); toolBad = true; }

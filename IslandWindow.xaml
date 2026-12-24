@@ -118,6 +118,22 @@
             </DockPanel>
 
             <StackPanel x:Name="PRecord"/>
+            <StackPanel x:Name="PPhone"/>
+
+            <!-- 筆記 -->
+            <DockPanel x:Name="PNote">
+              <Border x:Name="QBox" DockPanel.Dock="Top" Background="{StaticResource Card}" CornerRadius="16" Padding="12,3,6,3">
+                <DockPanel>
+                  <Button x:Name="QAdd" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE710;" ToolTip="存起來" VerticalAlignment="Top"/>
+                  <Grid>
+                    <TextBlock x:Name="QHint" Text="記一行，按 Enter 就存好" Foreground="{StaticResource Dim}" VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="QInput" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Ink}" VerticalAlignment="Center" Padding="0,5" FontSize="14" MaxLength="5000" TextWrapping="Wrap" MaxHeight="96" VerticalScrollBarVisibility="Auto" ToolTip="Shift+Enter 換行"/>
+                  </Grid>
+                </DockPanel>
+              </Border>
+              <DockPanel x:Name="QInfo" DockPanel.Dock="Top" Margin="4,6,0,6" MinHeight="26"/>
+              <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="LNote"/></ScrollViewer>
+            </DockPanel>
 
             <!-- 搜尋 -->
             <DockPanel x:Name="PSearch">
