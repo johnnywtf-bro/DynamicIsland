@@ -45,10 +45,10 @@ public partial class App : Application
         Settings.ReadOnly = e.Args is ["--shots", _];
         var cfg = Settings.Load(); if (Settings.ReadOnly) cfg = new();
         win = new IslandWindow(cfg, stop.Token);
-        tray = new Tray(cfg, win, Quit);
-        win.Show(); SessionEnding += (_, _) => win.CleanUp(); // 關機、登出前把設定、紀錄和錄到一半的影片存好
-        if (!Settings.ReadOnly) { Listen("DynamicIsland.open", () => win.Open(null)); Listen("DynamicIsland.quit", Quit); }
-        if (e.Args is ["--shots", var dir]) _ = win.TakeShots(dir).ContinueWith(_ => Dispatcher.Invoke(Quit));
+        tray = new Tray(cfg, win, () => Quit("右下角選單"));
+        win.Show(); SessionEnding += (_, _) => { Log.Write("結束：Windows 關機或登出"); win.CleanUp(); }; // 關機、登出前把設定、紀錄和錄到一半的影片存好
+        if (!Settings.ReadOnly) { Listen("DynamicIsland.open", () => win.Open(null)); Listen("DynamicIsland.quit", () => Quit("更新程式")); }
+        if (e.Args is ["--shots", var dir]) _ = win.TakeShots(dir).ContinueWith(_ => Dispatcher.Invoke(() => Quit("拍圖")));
     }
 
     readonly List<EventWaitHandle> signals = new();
@@ -58,5 +58,6 @@ public partial class App : Application
         ThreadPool.RegisterWaitForSingleObject(h, (_, _) => Dispatcher.BeginInvoke(go), null, -1, false);
     }
 
-    void Quit() { stop.Cancel(); win?.CleanUp(); tray?.Dispose(); Shutdown(); }
+    /// 記下是誰要求結束的，之後才查得到「怎麼不見了」。
+    void Quit(string why) { Log.Write("結束：" + why); stop.Cancel(); win?.CleanUp(); tray?.Dispose(); Shutdown(); }
 }

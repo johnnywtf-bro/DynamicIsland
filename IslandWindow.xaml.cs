@@ -262,14 +262,14 @@ public partial class IslandWindow : Window
     void Push(Pop p)
     {
         // 警告和提醒不能漏掉：正在打字、上一個還沒消失、或動態島被關掉時先排隊
-        if (p.Alert) { if (urgent.Count < 10) urgent.Enqueue(p); if (enabled && !typing && !dragOut && pop?.Alert != true) { pops.Clear(); popTimer.Stop(); ShowPop(urgent.Dequeue()); } return; }
+        if (p.Alert) { if (urgent.Count < 10) urgent.Enqueue(p); if (enabled && guide < 0 && !typing && !dragOut && pop?.Alert != true) { pops.Clear(); popTimer.Stop(); ShowPop(urgent.Dequeue()); } return; }
         if (Focusing) { if (p.Tab == Tab.Notice) held++; return; } // 專注時一般的先收著
         if (!enabled || guide >= 0 || look is Look.Full or Look.Hidden) return;
         if (pops.Count < 4) pops.Enqueue(p); NextPop();
     }
     void NextPop()
     {
-        if (pop != null || !enabled || typing || look is Look.Full or Look.Banner) return;
+        if (pop != null || !enabled || guide >= 0 || typing || look is Look.Full or Look.Banner) return;
         if (urgent.TryDequeue(out var u)) ShowPop(u); else if (look != Look.Hidden && pops.TryDequeue(out var p)) ShowPop(p);
     }
     void ShowPop(Pop p)

@@ -99,7 +99,7 @@ public sealed class SearchService(Settings cfg)
         try
         {
             db.ConnectionTimeout = 3; db.CommandTimeout = 4; db.Open("Provider=Search.CollatorDSO;Extended Properties='Application=Windows';"); var o = new List<(string, bool, DateTime)>();
-            if (q.Any(char.IsLetterOrDigit)) try { Read(Sql(q, true)); } catch (COMException) { } if (o.Count < 4) Read(Sql(q)); return o;
+            if (q.Any(char.IsLetterOrDigit)) try { Read(Sql(q, true)); } catch (COMException) { } if (o.Count < 4) try { Read(Sql(q)); } catch (COMException) when (o.Count > 0) { } return o; // 電腦很忙時慢的那個會逾時，先給找到的
             void Read(string sql) { dynamic rs = db.Execute(sql); if (!(bool)rs.EOF) { object[,] r = rs.GetRows(); for (int i = 0; i <= r.GetUpperBound(1); i++) if (r[0, i] is string p) o.Add((p, r[1, i] as string == "Directory", r[2, i] is DateTime d ? d.ToLocalTime() : default)); } }
         }
         finally { try { db.Close(); } catch { } Marshal.FinalReleaseComObject(db); }
