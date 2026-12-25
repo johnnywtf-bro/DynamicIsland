@@ -116,7 +116,7 @@ public partial class IslandWindow : Window
 
     async void OnLoaded(object s, RoutedEventArgs e)
     {
-        Theme(); sys.Start(stop); tick.Start(); Settle(); LoadRecent();
+        Theme(); if (!filming) sys.Start(stop); tick.Start(); Settle(); LoadRecent();
         if (demo) return;
         _ = Dispatcher.InvokeAsync(async () => { try { await Task.Delay(6000, stop); await WarmUp(); } catch (OperationCanceledException) { } catch (Exception e) { Log.Write("暖機", e); } }, DispatcherPriority.Background);
         weather.Start(stop); blue.Start(stop); downloads.Start(stop); games.Start(stop); guard.Start(stop);
@@ -577,7 +577,7 @@ public partial class IslandWindow : Window
             UpdateLayout(); var dpi = 2.0; var rt = new RenderTargetBitmap((int)(ActualWidth * dpi), (int)(ActualHeight * dpi), 96 * dpi, 96 * dpi, PixelFormats.Pbgra32); rt.Render((Visual)Content);
             var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rt)); using var f = File.Create(Path.Combine(dir, name + ".png")); enc.Save(f);
         }
-        Directory.CreateDirectory(dir); if (Environment.GetEnvironmentVariable("DI_PART") == "pin") { await Task.Delay(1500); File.WriteAllText(Path.Combine(dir, "poke.txt"), await PokePin(dir) + "\n"); return; } if (Environment.GetEnvironmentVariable("DI_PART") == "ctl") { await Task.Delay(1500); await ShotsControl(Save, dir); return; } if (Environment.GetEnvironmentVariable("DI_PART") == "style") { await Task.Delay(1500); await ShotsStyle(Save, dir); return; }
+        Directory.CreateDirectory(dir); if (Environment.GetEnvironmentVariable("DI_PART") == "pin") { await Task.Delay(1500); File.WriteAllText(Path.Combine(dir, "poke.txt"), await PokePin(dir) + "\n"); return; } if (Environment.GetEnvironmentVariable("DI_PART") == "film") { await Task.Delay(3000); await Film(dir); return; } if (Environment.GetEnvironmentVariable("DI_PART") == "ctl") { await Task.Delay(1500); await ShotsControl(Save, dir); return; } if (Environment.GetEnvironmentVariable("DI_PART") == "style") { await Task.Delay(1500); await ShotsStyle(Save, dir); return; }
         if (Environment.GetEnvironmentVariable("DI_PART") == "set") { cfg.IdleItems = ["Time", "Weather", "Cpu"]; await Task.Delay(500); OpenSettings(); await settings!.Shots(dir); return; }
         await Task.Delay(4000);
         Save("compact");
