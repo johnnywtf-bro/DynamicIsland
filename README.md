@@ -30,8 +30,8 @@
 
 需要 Windows 10（2004 以後）或 Windows 11，64 位元。沒有 NVIDIA 顯示卡、Steam 或 Ollama 也能用，只是少掉對應的功能。
 
-1. 裝好 [.NET 9 SDK](https://dotnet.microsoft.com/download)，在這個資料夾執行 `打包給別人.bat`。
-2. 打開 `給別人` 資料夾裡的 `DynamicIsland.exe`。這個資料夾可以整個傳給別人，對方不用裝 .NET。
+1. **[下載 DynamicIsland.zip](https://github.com/johnnywtf-bro/DynamicIsland/raw/download/DynamicIsland.zip)**（約 70 MB，不用另外裝 .NET）。
+2. 解壓縮，再打開裡面的 `DynamicIsland.exe`。
 
 程式沒有數位簽章，第一次開啟時 Windows 可能會擋，要按「其他資訊 › 仍要執行」。
 
@@ -42,4 +42,4 @@
 - 資料都留在自己的電腦。會連到網路的部分（Ping、天氣、線上 AI）列在[說明](說明.md#會連到網路的部分)裡。
 - 展示短片是程式自己拍的：真的介面配上假資料，做法在 `IslandWindow.Film.cs` 和 `tools/make_film.py`。
 
-改程式和測試的方法在[說明](說明.md#改程式)。
+想自己編譯的話，裝好 [.NET 9 SDK](https://dotnet.microsoft.com/download)，執行 `打包給別人.bat`，成品在 `給別人` 資料夾。改程式和測試的方法在[說明](說明.md#改程式)。
