@@ -30,7 +30,7 @@
 
 需要 Windows 10（2004 以後）或 Windows 11，64 位元。沒有 NVIDIA 顯示卡、Steam 或 Ollama 也能用，只是少掉對應的功能。
 
-1. **[下載 DynamicIsland.zip](https://github.com/johnnywtf-bro/DynamicIsland/raw/download/DynamicIsland.zip)**（約 70 MB，不用另外裝 .NET）。
+1. **[下載 DynamicIsland.zip](https://github.com/johnnywtf-bro/DynamicIsland/releases/latest/download/DynamicIsland.zip)**（約 70 MB，不用另外裝 .NET）。
 2. 解壓縮，再打開裡面的 `DynamicIsland.exe`。
 
 程式沒有數位簽章，第一次開啟時 Windows 可能會擋，要按「其他資訊 › 仍要執行」。
