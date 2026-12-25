@@ -38,7 +38,6 @@ public sealed class Tray : IDisposable
         menu.Items.Add(Mode("影片全螢幕時", () => cfg.InVideo, v => cfg.InVideo = v));
         menu.Items.Add(Check("顯示 Windows 通知", () => cfg.ShowNotifications, v => cfg.ShowNotifications = v));
         menu.Items.Add(Check("記錄剪貼簿", () => cfg.WatchClipboard, v => cfg.WatchClipboard = v));
-        menu.Items.Add(Check("Minecraft 血量警告", () => cfg.MinecraftGuard, v => cfg.MinecraftGuard = v));
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(Check("開機自動啟動", AutoStart, SetAutoStart));
                 menu.Items.Add(Item("結束", quit));

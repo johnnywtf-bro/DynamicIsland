@@ -92,7 +92,7 @@ public sealed class Settings : Services.IslandStyle
     public string PingHost { get; set; } = "1.1.1.1";
     public bool ShowNotifications { get; set; } = true;
     public bool WatchClipboard { get; set; } = true;
-    public bool MinecraftGuard { get; set; } = true;
+    public bool MinecraftGuard { get; set; }
     public int MinecraftWarnHearts { get; set; } = 3;
     public string OllamaUrl { get; set; } = "http://127.0.0.1:11434";
     public bool OnlineAi { get; set; }                                  // false＝本機 Ollama，true＝線上服務
