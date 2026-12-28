@@ -74,7 +74,7 @@ public partial class IslandWindow
     internal async Task<string> PokePin(string dir)
     {
         var o = new List<string>(); void Check(string n, bool ok, string info = "") => o.Add((ok ? "通過 " : "失敗 ") + n + " " + info); popTimer.Stop(); pop = null; urgent.Clear(); pops.Clear(); double k = VisualTreeHelper.GetDpi(this).DpiScaleX; void Put(string f, BitmapSource b) { var e = new PngBitmapEncoder(); e.Frames.Add(BitmapFrame.Create(b)); using var s = File.Create(Path.Combine(dir, f)); e.Save(s); }
-        away = false; Place(); // 這裡要真的拍螢幕，得搬回來
+        double side = cfg.OffsetX; cfg.OffsetX = -9999; away = false; Place(); // 靠到最左邊，使用者自己的動態島正開著時才不會蓋住。 這裡要真的拍螢幕，得搬回來
         // 真的拍螢幕：捲動島上的筆記清單，邊捲邊接，再和一次畫完的整份清單比
         var tmp = Path.Combine(Path.GetTempPath(), $"island-notes-{Environment.ProcessId}.txt"); notes = new(tmp); try
         {
@@ -89,7 +89,7 @@ public partial class IslandWindow
                 void Light() { if (!mouse) return; sv.UpdateLayout(); foreach (Button b in LNote.Children) { double top = b.TranslatePoint(new(0, 0), sv).Y; b.Background = (Brush)FindResource(top <= 130 && top + b.ActualHeight > 130 ? "CardHot" : "Card"); } }
             }
         }
-        finally { File.Delete(tmp); }
+        finally { File.Delete(tmp); cfg.OffsetX = side; Place(); }
         keepUntil = default; Settle();
         // 釘圖
         var pic = Small(Fake(400, 300), 400, 300); var p = Stick(pic, new(200, 260))!; await Task.Delay(200); Check("釘在原本的位置", stuck.Count == 1 && Math.Abs(p.Left - 200) < 1 && Math.Abs(p.ActualWidth - 400 / k) < 1.5, $"{p.Left},{p.Top} {p.ActualWidth}×{p.ActualHeight}"); Check("釘圖不搶焦點", !p.IsActive);
