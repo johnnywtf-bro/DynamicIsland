@@ -56,7 +56,7 @@ static class SelfTest
 
             foreach (var (t, n, want) in new[] { ("1-3, 5", 9, "1 2 3 5"), ("第2頁到第4頁", 9, "2 3 4"), ("8-", 9, "8 9"), ("-2", 9, "1 2"), ("３、１", 9, "3 1"), ("3-1", 9, "3 2 1"), ("10", 9, ""), ("0", 9, ""), ("a", 9, ""), ("", 9, "") }) Check("看懂頁數「" + t + "」", string.Join(" ", FileTools.ParsePages(t, n).Pages.Select(p => p + 1)) == want, FileTools.ParsePages(t, n).Why);
 
-            Stitch(Check);
+            Stitch(Check); Hover(Check);
 
             // ── 截圖抓文字 ──
             o.Add("資訊 文字辨識語言 " + string.Join("、", ScreenText.Languages().Select(l => l.Name)));
@@ -157,7 +157,7 @@ static class SelfTest
     }
 
     /// 只跑長截圖的拼接，幾秒就好。
-    public static int RunStitch(string file) { var o = new List<string>(); int bad = 0; Stitch((n, ok, info) => { o.Add($"{(ok ? "通過" : "失敗")} {n}  {info}"); if (!ok) bad++; }); File.WriteAllLines(file, o); return bad; }
+    public static int RunStitch(string file) { var o = new List<string>(); int bad = 0; void Say(string n, bool ok, string info) { o.Add($"{(ok ? "通過" : "失敗")} {n}  {info}"); if (!ok) bad++; } Stitch(Say); Hover(Say); File.WriteAllLines(file, o); return bad; }
     static void Stitch(Action<string, bool, string> Check)
     {
         // ── 長截圖拼接：假網頁有固定的標題列、側邊欄、底部按鈕列、捲軸和一個在動的廣告 ──
@@ -178,6 +178,31 @@ static class SelfTest
             var sew = new Stitcher(W, H); int top = 0, n = 0, deep = 0, lost = 0; var watch = Stopwatch.StartNew(); sew.Add(Shot(0, 0)); foreach (var d in plan.Split(' ').Select(int.Parse)) { top = Math.Max(0, top + d); if (sew.Add(Shot(top, ++n)) == Stitcher.Step.Lost) lost++; else deep = Math.Max(deep, top); if (sew.Add(Shot(top, ++n)) != Stitcher.Step.Same && lost == 0) lost = 99; }
             watch.Stop(); int wrong = 0, seen = 0; for (int r = head; r < sew.Height - foot; r++) for (int x = side; x < W - bar; x++) { seen++; if (sew.Row(r)[x] != page[r * W + x]) wrong++; } Check("長截圖：" + kind, sew.Height == deep + H && wrong == 0 && (kind == "捲太快再捲回來" ? lost is > 0 and < 99 : lost == 0), $"高 {sew.Height}，應該 {deep + H}，錯 {wrong}/{seen}，接不上 {lost}，每張 {watch.ElapsedMilliseconds / Math.Max(1, n)}ms");
         }
+    }
+
+    /// 滑鼠停在清單上：滑鼠底下那一列會變亮，而且每捲一次就換一列。滑鼠放在不同高度、捲不同距離都試。
+    static void Hover(Action<string, bool, string> Check)
+    {
+        foreach (var (name, card, hot, ink) in new[] { ("深色", 0x252527, 0x3A3A3C, 0xF0F0F0), ("淺色", 0xF2F2F5, 0xDCDCE4, 0x202024), ("變色很明顯", 0x252527, 0x0A5AA0, 0xF0F0F0), ("平常沒有底色", 0xFFFFFF, 0xE4EEFC, 0x202024), ("字也反白", 0xF2F2F5, 0x0A5AA0, 0x202024), ("深色沒有底色", 0x0A0A0C, 0x2C2C30, 0xD0D0D0) })
+        {
+            const int W = 420, H = 320, L = 2600; int runs = 0, wrong = 0, lost = 0, sum = 0, litAll = 0, half = 0; var gap = (card & 255) > 128 ? 0xFFFFFF : 0x0A0A0C; var page = new int[W * L]; Array.Fill(page, gap); var rows = new List<(int Top, int End)>();
+            for (int no = 0, at = 0; at + 100 < L; no++)
+            {
+                int tall = no % 3 == 0 ? 87 : 62; for (int yy = 0; yy < tall; yy++) for (int x = 0; x < W; x++) page[(at + yy) * W + x] = card; void Text(int x0, int y0, int count, int seed) { var r2 = new Random(seed); for (int k = 0, x = x0; k < count; k++, x += r2.Next(6, 11)) for (int yy = 0, t = r2.Next(4, 13), l = r2.Next(1, 4); yy < t; yy++) for (int xx = 0; xx < l; xx++) page[(y0 + yy) * W + x + xx] = ink; }
+                Text(15, at + 14, 3, 1); Text(45, at + 14, 7, 100 + no); Text(110, at + 14, 9, 2); Text(200, at + 14, 5, 300 + no); Text(250, at + 14, 5, 3); if (no % 3 == 0) { Text(15, at + 38, 6, 4); Text(75, at + 38, 3, 500 + no); } Text(15, at + tall - 22, 9, 5); Text(100, at + tall - 22, 2, 900 + no); Text(W - 30, at + tall / 2 - 6, 2, 6); rows.Add((at, at + tall)); at += tall + 8;
+            }
+            Parallel.For(0, 60, k =>
+            {
+                var rnd = new Random(k); int mouse = 8 + k * 5, top = 0, miss = 0, deep = 0; var sew = new Stitcher(W, H); int[] Shot() { var f = new int[W * H]; Array.Copy(page, top * W, f, 0, f.Length); var on = rows.FirstOrDefault(r => r.Top <= top + mouse && top + mouse < r.End); for (int y = Math.Max(0, on.Top - top); y < Math.Min(H, on.End - top); y++) for (int x = 0; x < W; x++) if (f[y * W + x] == card) f[y * W + x] = hot; else if (name == "字也反白") f[y * W + x] = 0xFFFFFF; return f; }
+                sew.Add(Shot(), mouse); for (int i = 0; i < 18; i++) { top = Math.Min(L - H - 100, top + rnd.Next(30, 190)); var got = sew.Add(Shot(), mouse); if (got == Stitcher.Step.Lost) miss++; else deep = top; } int bad = 0, lit = 0; foreach (var c in rows) if (c.End <= sew.Height) { int n = 0; for (int r = c.Top; r < c.End; r++) if (sew.Row(r)[4] == hot) n++; if (n > 0) lit++; if (n > 0 && n < c.End - c.Top) half++; } for (int r = 0; r < sew.Height; r++) for (int x = 0; x < W; x++) { int a = sew.Row(r)[x], b = page[r * W + x]; if (a != b && !(a == hot && b == card) && !(name == "字也反白" && a == 0xFFFFFF && b == ink)) { bad++; break; } }
+                lock (rows) { runs++; if (bad > 0 || miss == 0 && sew.Height != deep + H) wrong++; litAll += lit; if (miss > 0) lost++; sum += miss; }
+            });
+            Check("長截圖：滑鼠停在清單上 " + name, wrong == 0 && lost == 0 && litAll <= runs * 2, $"{runs} 輪，接錯 {wrong} 輪，接不上 {lost} 輪共 {sum} 次，每張留下變亮的 {litAll / (double)runs:0.0} 列，只亮一半的共 {half}");
+        }
+        // 真的螢幕拍下來的（DI_KEEP 存的），一樣加上會變亮的那列
+        if (Environment.GetEnvironmentVariable("DI_RAW") is not { } dir) return; var files = Directory.GetFiles(dir, "*.raw").Order(StringComparer.Ordinal).ToArray(); var size = Path.GetFileNameWithoutExtension(files[0]).Split('-')[2].Split('x').Select(int.Parse).ToArray(); int w = size[0], h = size[1], no2 = 0, bad2 = 0, lost2 = 0; var tell = new List<string>();
+        var shots = files.Select(f => System.Runtime.InteropServices.MemoryMarshal.Cast<byte, int>(File.ReadAllBytes(f)).ToArray()).ToArray(); int Run0(int mouse) { var st = new Stitcher(w, h); int miss = 0; foreach (var s in shots) { var f = (int[])s.Clone(); if (mouse >= 0) { bool Card(int y) => (f[y * w + 150] & 255) > 24; if (Card(mouse)) { int a = mouse, b = mouse; while (a > 0 && Card(a - 1)) a--; while (b < h - 1 && Card(b + 1)) b++; for (int i = a * w; i < (b + 1) * w; i++) if ((f[i] & 255) < 60) f[i] += 0x111111; } } if (st.Add(f, mouse) == Stitcher.Step.Lost) miss++; } return miss > 0 ? -miss : st.Height; }
+        int right = Run0(-1); Parallel.For(0, h / 6, i => { int r = Run0(i * 6); lock (tell) { no2++; if (r < 0) lost2++; else if (Math.Abs(r - right) > 2) { bad2++; tell.Add($"{i * 6}:{r}"); } } }); Check("長截圖：真的畫面加上滑鼠", bad2 == 0 && lost2 == 0, $"應該 {right}，{no2} 個位置，接錯 {bad2}，接不上 {lost2} {string.Join(" ", tell.Take(6))}");
     }
 
     /// 畫幾個 QR Code，並在本機（127.0.0.1）開傳檔，讓外面的程式假裝手機和壞人。出現 stop 檔就結束。

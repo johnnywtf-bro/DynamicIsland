@@ -37,7 +37,7 @@ public partial class IslandWindow
             await Task.Delay(200); using var cam = new ScreenGrab(r.X, r.Y, r.Width, r.Height); await cam.Settle(); var px = new int[r.Width * r.Height]; int lost = 0, shown = 0; DateTime drawn = default;
             while (!end.Task.IsCompleted)
             {
-                var got = await Task.Run(() => cam.Into(px) ? st.Add(px) : Stitcher.Step.Same); lost = got == Stitcher.Step.Lost ? lost + 1 : got == Stitcher.Step.Moved ? 0 : lost;
+                var got = await Task.Run(() => cam.Into(px) ? st.Add(px, Inside(r)) : Stitcher.Step.Same); lost = got == Stitcher.Step.Lost ? lost + 1 : got == Stitcher.Step.Moved ? 0 : lost;
                 (say.Text, say.Foreground) = st.Full ? ("已經到最長了，按複製或存檔", Paint.Orange) : lost > 2 ? ("捲太快接不上，往回捲一點", Paint.Orange) : st.Height == r.Height ? ("在框裡慢慢往下捲", Paint.Ink) : ("接好了，可以繼續捲", Paint.Green); info.Text = $"{st.Width} × {st.Height:N0}";
                 if (st.Height != shown && DateTime.UtcNow - drawn > TimeSpan.FromMilliseconds(250)) { view.Source = Small(st, 150, 230); shown = st.Height; drawn = DateTime.UtcNow; }
                 await Task.WhenAny(end.Task, Task.Delay(40));
@@ -46,6 +46,7 @@ public partial class IslandWindow
         finally { longEnd = null; frame.Close(); panel.Close(); Native.UnregisterHotKey(hwnd, EscKey); foreach (var h in masks) Native.SetWindowDisplayAffinity(h, h == hwnd && rec.Running && cfg.RecordHideIsland ? 0x11u : 0); }
         var act = await end.Task; return act == MarkEnd.None ? (null, act) : (await Task.Run(() => Join(st)), act);
     }
+    static int Inside(Int32Rect r) => Native.GetCursorPos(out var p) && p.X >= r.X && p.X < r.X + r.Width && p.Y >= r.Y && p.Y < r.Y + r.Height ? p.Y - r.Y : -1;
     static BitmapSource Join(Stitcher st)
     {
         var b = new WriteableBitmap(st.Width, st.Height, 96, 96, PixelFormats.Bgr32, null); for (int i = 0; i < st.Height; i++) b.WritePixels(new(0, i, st.Width, 1), st.Row(i), st.Width * 4, 0); b.Freeze(); return b;
@@ -77,10 +78,16 @@ public partial class IslandWindow
         // 真的拍螢幕：捲動島上的筆記清單，邊捲邊接，再和一次畫完的整份清單比
         var tmp = Path.Combine(Path.GetTempPath(), $"island-notes-{Environment.ProcessId}.txt"); notes = new(tmp); try
         {
-            for (int i = 0; i < 28; i++) notes.Add($"第 {i + 1} 則　{(i * 7919 + 31) % 9973} 影像分割 {(char)('A' + i % 26)}{i * 137} 的重點" + (i % 3 == 0 ? "\n第二行 " + i * 31 : ""), DateTime.Now.AddMinutes(-i)); pop = null; var slow = System.Diagnostics.Stopwatch.StartNew(); Open(Tab.Note); keepUntil = DateTime.Now.AddMinutes(2); while (slow.ElapsedMilliseconds < 3000 && (Full.Opacity < 1 || Math.Abs(Island.ActualWidth - 500) > 1 || Moving)) await Task.Delay(10); Check("展開不會拖很久", slow.ElapsedMilliseconds < 900, $"{slow.ElapsedMilliseconds}ms {look} {pop?.Title} 全螢幕={games.Fullscreen} 真的警告={realPop}"); await Task.Delay(200); UpdateLayout();
-            var sv = (ScrollViewer)LNote.Parent; var at = sv.PointToScreen(new(0, 0)); int gw = (int)((sv.ActualWidth - 14) * k), gh = (int)(sv.ActualHeight * k); using var cam = new ScreenGrab((int)Math.Ceiling(at.X), (int)Math.Ceiling(at.Y), gw, gh - 2); await cam.Settle(); var st = new Stitcher(gw, gh - 2); var px = new int[gw * (gh - 2)]; int lost = 0; var sw = System.Diagnostics.Stopwatch.StartNew(); double work = 0; int times = 0;
-            for (double v = 0; ; v += 45 + times % 4 * 15) { sv.ScrollToVerticalOffset(v); await Task.Delay(70); var t0 = sw.Elapsed; cam.Into(px); if (st.Add(px) == Stitcher.Step.Lost) lost++; work += (sw.Elapsed - t0).TotalMilliseconds; times++; if (v > sv.ScrollableHeight) break; }
-            int want = (int)Math.Round((sv.ScrollableHeight + sv.ActualHeight) * k) - 2; Put("long.png", Join(st)); Check("真的捲動真的接", lost == 0 && Math.Abs(st.Height - want) <= 4, $"{st.Width}×{st.Height}，應該 {want}，拍 {times} 次、接不上 {lost} 次，每次 {work / times:0.0}ms");
+            var born = DateTime.TryParse(Environment.GetEnvironmentVariable("DI_AT"), out var set) ? set : DateTime.Now; // 清單上會寫時間，內容不同結果就可能不同
+            for (int i = 0; i < 28; i++) notes.Add($"第 {i + 1} 則　{(i * 7919 + 31) % 9973} 影像分割 {(char)('A' + i % 26)}{i * 137} 的重點" + (i % 3 == 0 ? "\n第二行 " + i * 31 : ""), born.AddMinutes(-i)); pop = null; var slow = System.Diagnostics.Stopwatch.StartNew(); Open(Tab.Note); keepUntil = DateTime.Now.AddMinutes(2); while (slow.ElapsedMilliseconds < 3000 && (Full.Opacity < 1 || Math.Abs(Island.ActualWidth - 500) > 1 || Moving)) await Task.Delay(10); Check("展開不會拖很久", slow.ElapsedMilliseconds < 900, $"{slow.ElapsedMilliseconds}ms {look} {pop?.Title} 全螢幕={games.Fullscreen} 真的警告={realPop}"); await Task.Delay(200); UpdateLayout();
+            var sv = (ScrollViewer)LNote.Parent; var at = sv.PointToScreen(new(0, 0)); int gw = (int)((sv.ActualWidth - 14) * k), gh = (int)(sv.ActualHeight * k); using var cam = new ScreenGrab((int)Math.Ceiling(at.X), (int)Math.Ceiling(at.Y), gw, gh - 2); foreach (bool mouse in new[] { false, true }) { sv.ScrollToVerticalOffset(0); Light(); await cam.Settle(); var st = new Stitcher(gw, gh - 2); var px = new int[gw * (gh - 2)]; int lost = 0; var sw = System.Diagnostics.Stopwatch.StartNew(); double work = 0; int times = 0;
+            var kd = Environment.GetEnvironmentVariable("DI_KEEP"); var kept = new List<(string, int[])>(); // 接錯時留下拍到的每一張，才查得出原因
+            for (double v = 0; ; v += 45 + times % 4 * 15) { sv.ScrollToVerticalOffset(v); Light(); await Task.Delay(70); var t0 = sw.Elapsed; cam.Into(px); if (kd != null) kept.Add(($"{times:00}-{(int)v}-{gw}x{gh - 2}.raw", (int[])px.Clone())); if (st.Add(px, mouse ? (int)(130 * k) : -1) == Stitcher.Step.Lost) lost++; work += (sw.Elapsed - t0).TotalMilliseconds; times++; if (v > sv.ScrollableHeight) break; }
+            if (kd != null) { Directory.CreateDirectory(kd); foreach (var (n, q) in kept) File.WriteAllBytes(Path.Combine(kd, n), System.Runtime.InteropServices.MemoryMarshal.AsBytes(q.AsSpan()).ToArray()); }
+            int want = (int)Math.Round((sv.ScrollableHeight + sv.ActualHeight) * k) - 2; Put(mouse ? "long-mouse.png" : "long.png", Join(st)); Check("真的捲動真的接" + (mouse ? "，滑鼠停在清單上" : ""), lost == 0 && Math.Abs(st.Height - want) <= 4, $"{st.Width}×{st.Height}，應該 {want}，拍 {times} 次、接不上 {lost} 次，每次 {work / times:0.0}ms");
+                // 假裝滑鼠停在清單中間：滑鼠底下那一則變亮，不動使用者真的滑鼠
+                void Light() { if (!mouse) return; sv.UpdateLayout(); foreach (Button b in LNote.Children) { double top = b.TranslatePoint(new(0, 0), sv).Y; b.Background = (Brush)FindResource(top <= 130 && top + b.ActualHeight > 130 ? "CardHot" : "Card"); } }
+            }
         }
         finally { File.Delete(tmp); }
         keepUntil = default; Settle();
