@@ -30,7 +30,7 @@ public sealed class BluetoothService
             try
             {
                 await Task.Delay(1500, ct); await Refresh(false); // 程式剛開時本來就連著的，不用跳提醒
-                while (true) { bool news = await poke.WaitAsync(10000, ct); if (news) await Task.Delay(2500, ct); await Refresh(true); } // 剛連上時要等一下，耳機才會回報電量
+                while (true) { bool news = await poke.WaitAsync(Calm.Of(10000, 20000, 30000), ct); if (news) await Task.Delay(2500, ct); await Refresh(true); } // 剛連上時要等一下，耳機才會回報電量
             }
             catch (OperationCanceledException) { }
             foreach (var w in watchers) try { w.Stop(); } catch { }

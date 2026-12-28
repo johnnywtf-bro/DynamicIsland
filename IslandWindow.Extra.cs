@@ -69,7 +69,7 @@ public partial class IslandWindow
     void Power()
     {
         if (ticks % 3 != 1) return;
-        var (p, ac) = Battery.Read(); battery = p; if (p < 0) return;
+        var (p, ac) = Battery.Read(); battery = p; Calm.Battery = cfg.CalmBattery && p >= 0 && !ac; bars.Interval = TimeSpan.FromMilliseconds(Calm.Battery ? 200 : 110); if (p < 0) return;
         if (cfg.PopBattery && plugged != null && plugged != ac) Push(new(ac ? "\uEBB5" : "\uE83F", ac ? "開始充電" : "改用電池", $"電量 {p}%", ac ? Paint.Green : Paint.Yellow, cfg.PopSeconds * .75, false, Tab.System));
         plugged = ac; if (ac || p > cfg.BatteryWarn + 3) lowWarned = false;
         else if (p <= cfg.BatteryWarn && !lowWarned) { lowWarned = true; if (cfg.PopBattery) Push(new("\uE851", $"電量只剩 {p}%", "該接上充電器了", Paint.Red, 6, true, Tab.System, Sound: SoundOf("Warn"))); }
@@ -87,7 +87,7 @@ public partial class IslandWindow
         Quick("Rec", "\uE7C8", "錄影", () => Select(Tab.Record));
         Quick("Task", "\uE9D9", "工作管理員", () => Run("taskmgr.exe"));
         Quick("Lock", "\uE72E", "鎖定電腦", () => Native.LockWorkStation());
-        FillShortcuts(); FillPresets(); BuildMorePages(); BuildPlusPages(); BuildLinkPages(); FillScenes(); FillMacros();
+        FillShortcuts(); FillPresets(); BuildMorePages(); BuildPlusPages(); BuildLinkPages(); BuildSongPage(); FillScenes(); FillMacros();
 
         TPlay.Click += (_, _) => { timer.Toggle(); RefreshTimer(); }; TAdd.Click += (_, _) => { timer.Add(TimeSpan.FromMinutes(1)); RefreshTimer(); }; TStop.Click += (_, _) => { timer.Stop(); RefreshTimer(); Refit(); };
     }

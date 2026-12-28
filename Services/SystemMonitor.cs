@@ -41,8 +41,8 @@ public sealed class SystemMonitor
         for (int n = 0; !ct.IsCancellationRequested; n++)
         {
             try { Cpus(); Memory(); Network(); } catch (Exception e) { Log.Write("系統資訊", e); }
-            if (n % (Active ? 2 : 5) == 0) try { Graphics(); } catch (Exception e) { Log.Write("顯示卡資訊", e); }
-            try { await Task.Delay(1000, ct); } catch { return; }
+            if (n % (Active || Calm.Locked ? 2 : 5) == 0) try { Graphics(); } catch (Exception e) { Log.Write("顯示卡資訊", e); }
+            try { if (Active && !Calm.Locked) await Task.Delay(1000, ct); else await Calm.Rest(1000, 2000, 10000, ct); } catch { return; }
         }
     }
 
@@ -102,7 +102,7 @@ public sealed class SystemMonitor
             var health = Health.Ok;
             try { health = await probe.Check(cfg.PingHost, ms >= 0); if (WatchRouter) RouterMs = await probe.Router(); } catch (Exception e) { Log.Write("網路檢查", e); }
             log?.Step(DateTime.Now, health);
-            try { await Task.Delay(Active || health != Health.Ok || log?.Doubt == true ? 2000 : 8000, ct); } catch { return; }
+            try { if (Active && !Calm.Locked || health != Health.Ok || log?.Doubt == true) await Task.Delay(2000, ct); else await Calm.Rest(8000, 15000, 20000, ct); } catch { return; }
         }
     }
     readonly NetProbe probe = new();

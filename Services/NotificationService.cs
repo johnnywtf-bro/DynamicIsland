@@ -51,7 +51,7 @@ public sealed class NotificationService
                 }
             }
             catch (Exception e) { Log.Write("讀取通知", e); }
-            try { await Task.Delay(1000, ct); } catch { return; }
+            try { await Calm.Rest(1000, 2000, 5000, ct); } catch { return; }
         }
     }
 

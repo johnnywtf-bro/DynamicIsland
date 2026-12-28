@@ -70,6 +70,12 @@ public sealed class Settings : Services.IslandStyle
     public Dictionary<string, int> SearchUses { get; set; } = new();    // 常開的程式排前面
     public List<string> Pins { get; set; } = [];                        // 釘選的文字，會存檔
     public bool PopClip { get; set; } = true;
+    // 音樂
+    public List<string> SongFolders { get; set; } = [];                 // 空的＝「音樂」和「下載」
+    public List<Services.WebSong> WebSongs { get; set; } = [];
+    public bool SongShuffle { get; set; }
+    public bool SongWeb { get; set; }                                   // 選歌頁上次看的是網頁
+    public bool CalmBattery { get; set; } = true;                       // 用電池時檢查慢一點
     // 專注
     public bool FocusMode { get; set; } = true;
     public bool FocusGames { get; set; } = true;
@@ -128,14 +134,36 @@ public sealed class Settings : Services.IslandStyle
     {
         var dir = PickDir(Path.GetDirectoryName(Environment.ProcessPath)!);
         FilePath = Path.Combine(dir, "settings.json");
-        try { if (File.Exists(FilePath)) { var raw = File.ReadAllText(FilePath); var s = JsonSerializer.Deserialize<Settings>(raw, Json) ?? new(); if (!raw.Contains("\"Welcomed\"")) s.Welcomed = true; if (!raw.Contains("\"Bounce\"") && System.Text.RegularExpressions.Regex.IsMatch(raw, "\"Bouncy\"\\s*:\\s*false")) s.Bounce = 0; s.Clean(); s.Styles ??= []; s.ControlOrder ??= []; s.ControlHidden ??= []; if (s.Sounds == null || !raw.Contains("\"Sounds\"") && System.Text.RegularExpressions.Regex.IsMatch(raw, "\"TimerSound\"\\s*:\\s*false")) s.Sounds = new(); s.Rules ??= []; s.Rules.RemoveAll(r => r == null || !Enum.IsDefined(r.When)); foreach (var r in s.Rules) { r.Value ??= ""; r.Say ??= ""; r.Sound ??= ""; } s.PillText ??= ""; s.PillIcon ??= ""; s.Macros ??= []; foreach (var m in s.Macros) { m.Steps ??= []; m.Name ??= ""; foreach (var x in m.Steps) x.Value ??= ""; } foreach (var x in s.Styles) x.Clean(); return s; } } // 舊版就在用的人不用再看教學
+        if (Read(FilePath, true) is { } s) { if (!ReadOnly) try { File.Copy(FilePath, FilePath + ".good", true); } catch (Exception e) { Log.Write("留一份好的設定", e); } return s; }
+        // 這次讀不懂：用上次打開時還好好的那一份
+        if (File.Exists(FilePath) && Read(FilePath + ".good", false) is { } old) { Recovered = true; return old; }
+        return new();
+    }
+    /// 這次的設定檔壞了，用的是上次好的那一份。
+    public static bool Recovered;
+    static Settings? Read(string file, bool keep)
+    {
+        try { return File.Exists(file) ? Parse(File.ReadAllText(file)) : null; }
         catch (Exception e)
         {
-            // 檔案改壞了：留一份備份再用預設值，不要直接蓋掉使用者寫的東西
-            Log.Write("settings.json 讀不懂，改用預設值", e);
-            try { File.Copy(FilePath, FilePath + ".bad", true); } catch { }
+            // 檔案改壞了：留一份備份，不要直接蓋掉使用者寫的東西
+            Log.Write(Path.GetFileName(file) + " 讀不懂", e); if (keep) try { File.Copy(file, file + ".bad", true); } catch { }
+            return null;
         }
-        return new();
+    }
+    /// 舊版的設定也讀得進來，缺的補上預設值。
+    public static Settings Parse(string raw)
+    {
+        var s = JsonSerializer.Deserialize<Settings>(raw, Json) ?? new(); if (!raw.Contains("\"Welcomed\"")) s.Welcomed = true; if (!raw.Contains("\"Bounce\"") && System.Text.RegularExpressions.Regex.IsMatch(raw, "\"Bouncy\"\\s*:\\s*false")) s.Bounce = 0; s.Clean(); s.Styles ??= []; s.ControlOrder ??= []; s.ControlHidden ??= []; if (s.Sounds == null || !raw.Contains("\"Sounds\"") && System.Text.RegularExpressions.Regex.IsMatch(raw, "\"TimerSound\"\\s*:\\s*false")) s.Sounds = new(); s.Rules ??= []; s.Rules.RemoveAll(r => r == null || !Enum.IsDefined(r.When)); foreach (var r in s.Rules) { r.Value ??= ""; r.Say ??= ""; r.Sound ??= ""; } s.PillText ??= ""; s.PillIcon ??= ""; s.Macros ??= []; foreach (var m in s.Macros) { m.Steps ??= []; m.Name ??= ""; foreach (var x in m.Steps) x.Value ??= ""; } foreach (var x in s.Styles) x.Clean();
+        s.WebSongs ??= []; s.WebSongs.RemoveAll(w => w == null || ClipKindLink(w.Url) == null); foreach (var w in s.WebSongs) w.Name ??= w.Url; s.SongFolders ??= []; s.SongFolders.RemoveAll(string.IsNullOrWhiteSpace);
+        if (!raw.Contains("\"SongFolders\"") && s.HiddenTabs.Contains(Tab.Music) && !s.HiddenTabs.Contains(Tab.Songs)) s.HiddenTabs.Add(Tab.Songs); // 本來就把音樂藏起來的，新的選歌頁也不要冒出來
+        return s; // 舊版就在用的人不用再看教學
+    }
+    static string? ClipKindLink(string? u) => u == null ? null : Services.ClipKind.Link(u);
+    /// 換成另一份設定。線上 AI 的金鑰只在原本的電腦能用，留著現在的。
+    public void Take(Settings from)
+    {
+        var key = OnlineKey; foreach (var p in typeof(Settings).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)) if (p.CanWrite) p.SetValue(this, p.GetValue(from)); OnlineKey = key; Welcomed = true;
     }
 
     /// 拍圖測試時用假資料，不可以寫進使用者的設定檔。
@@ -148,7 +176,7 @@ public sealed class Settings : Services.IslandStyle
     {
         var fresh = new Settings();
         foreach (var p in typeof(Settings).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-            if (p.Name is not (nameof(Todos) or nameof(Shortcuts) or nameof(Reminders) or nameof(Shelf) or nameof(Pins) or nameof(Welcomed) or nameof(Scenes) or nameof(SceneOn) or nameof(Styles) or nameof(Macros) or nameof(Rules) or nameof(RecordFolder) or nameof(OnlineKey) or nameof(OnlineUrl) or nameof(OnlineModel))) p.SetValue(this, p.GetValue(fresh));
+            if (p.Name is not (nameof(Todos) or nameof(Shortcuts) or nameof(Reminders) or nameof(Shelf) or nameof(Pins) or nameof(Welcomed) or nameof(Scenes) or nameof(SceneOn) or nameof(Styles) or nameof(Macros) or nameof(Rules) or nameof(WebSongs) or nameof(SongFolders) or nameof(RecordFolder) or nameof(OnlineKey) or nameof(OnlineUrl) or nameof(OnlineModel))) p.SetValue(this, p.GetValue(fresh));
     }
 
     public void Save()

@@ -24,7 +24,7 @@ public sealed class GameService
         while (!ct.IsCancellationRequested)
         {
             try { Look(); } catch (Exception e) { Log.Write("遊戲偵測", e); }
-            try { await Task.Delay(1500, ct); } catch { return; }
+            try { if (Current != null && !Calm.Locked) await Task.Delay(1500, ct); else await Calm.Rest(1500, 3000, 6000, ct); } catch { return; }
         }
     });
 

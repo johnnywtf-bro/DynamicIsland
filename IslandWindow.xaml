@@ -214,7 +214,7 @@
             </DockPanel>
 
             <!-- 音樂 -->
-            <Grid x:Name="PMusic">
+            <StackPanel x:Name="PMusic">
               <Grid x:Name="MBox">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <Border x:Name="MCover" Width="112" Height="112" CornerRadius="{DynamicResource R14}" VerticalAlignment="Top" Background="{DynamicResource Card}">
@@ -223,12 +223,10 @@
                 <StackPanel Grid.Column="1" Margin="16,2,0,0">
                   <TextBlock x:Name="MTitle" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                   <TextBlock x:Name="MArtist" Foreground="{DynamicResource Dim}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
-                  <Grid x:Name="MTime" Margin="0,10,0,0">
-                    <Border Height="5" CornerRadius="2.5" Background="{DynamicResource CardHot}" VerticalAlignment="Top">
-                      <Border x:Name="MBar" CornerRadius="2.5" Background="#FF6B9E" HorizontalAlignment="Left" Width="0"/>
-                    </Border>
-                    <TextBlock x:Name="MPos" FontSize="11" Foreground="{DynamicResource Dim}" Margin="0,8,0,0"/>
-                    <TextBlock x:Name="MLen" FontSize="11" Foreground="{DynamicResource Dim}" Margin="0,8,0,0" HorizontalAlignment="Right"/>
+                  <Grid x:Name="MTime" Margin="0,3,0,0">
+                    <c:SlideBar x:Name="MSeek" Height="18" Margin="-8,0" VerticalAlignment="Top"/>
+                    <TextBlock x:Name="MPos" FontSize="11" Foreground="{DynamicResource Dim}" Margin="0,18,0,0"/>
+                    <TextBlock x:Name="MLen" FontSize="11" Foreground="{DynamicResource Dim}" Margin="0,18,0,0" HorizontalAlignment="Right"/>
                   </Grid>
                   <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
                     <Button x:Name="MPrev" Style="{StaticResource IconBtn}" Content="&#xE892;" ToolTip="上一首"/>
@@ -237,8 +235,27 @@
                   </StackPanel>
                 </StackPanel>
               </Grid>
-              <TextBlock x:Name="MEmpty" Text="現在沒有在播放音樂" Foreground="{DynamicResource Dim}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Grid>
+              <StackPanel x:Name="MEmpty" Margin="0,16,0,18">
+                <TextBlock Text="現在沒有在播放音樂" Foreground="{DynamicResource Dim}" HorizontalAlignment="Center"/>
+                <Button x:Name="MChoose" Style="{StaticResource Btn}" Background="{DynamicResource Card}" Padding="16,7" Margin="0,10,0,0" HorizontalAlignment="Center" Content="選一首歌"/>
+              </StackPanel>
+              <WrapPanel x:Name="MSources" Margin="0,10,0,0"/>
+            </StackPanel>
+
+            <!-- 選歌：本機的歌和存起來的網頁 -->
+            <DockPanel x:Name="PSongs">
+              <Border DockPanel.Dock="Top" Background="{DynamicResource Card}" CornerRadius="{DynamicResource R14}" Padding="12,3,8,3" Margin="0,0,0,8">
+                <DockPanel>
+                  <TextBlock Text="&#xE721;" FontFamily="{StaticResource Ico}" FontSize="15" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                  <Grid>
+                    <TextBlock x:Name="OHint" Text="找歌名，或貼上網址" Foreground="{DynamicResource Dim}" VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
+                    <TextBox x:Name="OInput" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}" CaretBrush="{DynamicResource Ink}" VerticalAlignment="Center" Padding="0,5" FontSize="14" MaxLength="2000"/>
+                  </Grid>
+                </DockPanel>
+              </Border>
+              <WrapPanel x:Name="SBar" DockPanel.Dock="Top" Margin="0,0,0,2"/>
+              <ScrollViewer x:Name="OScroll" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="LSong"/></ScrollViewer>
+            </DockPanel>
 
             <Grid x:Name="PNotice"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="LNotice"/></ScrollViewer></Grid>
             <Grid x:Name="PDown"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="LDown"/></ScrollViewer></Grid>

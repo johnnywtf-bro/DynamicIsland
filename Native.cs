@@ -101,6 +101,10 @@ internal static unsafe class Native
     [StructLayout(LayoutKind.Sequential)] struct THROTTLE { public uint Version, Control, State; }
     [DllImport("kernel32")] static extern bool SetProcessInformation(IntPtr p, int cls, in THROTTLE t, int size);
     /// true＝請 Windows 不要為了省電把我們放慢；false＝交還給 Windows 決定。
+    /// 鎖定和解鎖電腦時通知這個視窗。
+    [DllImport("wtsapi32")] public static extern bool WTSRegisterSessionNotification(IntPtr h, uint flags);
+    [DllImport("wtsapi32")] public static extern bool WTSUnRegisterSessionNotification(IntPtr h);
+    public const int WM_WTSSESSION_CHANGE = 0x2B1;
     public static bool FullSpeed(bool on) { try { return SetProcessInformation(-1, 4, new THROTTLE { Version = 1, Control = on ? 1u : 0, State = 0 }, 12); } catch (EntryPointNotFoundException) { return false; } }
     [DllImport("user32")] public static extern bool SetWindowDisplayAffinity(IntPtr h, uint mode); // 0x11＝不要被錄到
     [DllImport("user32")] public static extern IntPtr MonitorFromPoint(POINT p, uint flags);

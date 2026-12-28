@@ -52,7 +52,7 @@ public sealed class DownloadService
                     Items = list;
                 }
                 catch (Exception e) { Log.Write("下載偵測", e); }
-                try { await Task.Delay(Items.Count > 0 ? 1000 : 3000, ct); } catch { return; }
+                try { if (Items.Count > 0 && !Calm.Locked) await Task.Delay(1000, ct); else await Calm.Rest(3000, 5000, 10000, ct); } catch { return; }
             }
         });
     }

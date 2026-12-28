@@ -46,6 +46,8 @@ public sealed class NetLog
     }
 
     public void Save() { if (!keep) return; try { lock (gate) { File.WriteAllText(File0 + ".tmp", JsonSerializer.Serialize(Items, Json)); File.Move(File0 + ".tmp", File0, true); } } catch (Exception e) { Log.Write("斷線紀錄存不進去", e); } }
+    /// 換成備份裡的，正在斷線的那一筆留著。
+    public void Take(List<Outage> all) { lock (gate) { Items.Clear(); if (Now != null) Items.Add(Now); Items.AddRange(all); } Save(); }
     public void Clear() { lock (gate) { Items.Clear(); if (Now != null) Items.Add(Now); } Save(); }
     public List<Outage> All() { lock (gate) return [.. Items]; }
     /// 真的斷線的次數，不含「只有指定主機沒回應」。

@@ -20,7 +20,7 @@ public partial class IslandWindow
         var s = Shade.Make(cfg, Px); var map = Paint.Use(s, cfg); var was = accent; if (accent?.Color != s.Accent) { accent = null; if (s.Accent is { } c) { accent = new(c); accent.Freeze(); } if (was != null && accent != null) map[was] = accent; }
         Island.Background = s.Back; if (pop?.Alert != true) Island.BorderBrush = Paint.Edge; Island.BorderThickness = new(cfg.EdgeWidth); Glow.Dress(cfg, s.Glow); Shape(); rush = Math.Clamp(cfg.Speed, 50, 200) / 100; still.Interval = Pace(360) + TimeSpan.FromMilliseconds(120);
         FontWeight = Paint.Weight; if (map.Count > 0) { Paint.Repaint(this, map); idleWidth = 0; } settings?.Dress(map);
-        MBar.Background = Tint(Paint.Pink); VBar.Color = Tint(Paint.Green); LBar.Color = Tint(Paint.Yellow); VBar.InvalidateVisual(); XBar.Color = VBar.Color; XBar.InvalidateVisual(); mix.Clear(); LBar.InvalidateVisual();
+        MSeek.Color = Tint(Paint.Pink); MSeek.InvalidateVisual(); VBar.Color = Tint(Paint.Green); LBar.Color = Tint(Paint.Yellow); VBar.InvalidateVisual(); XBar.Color = VBar.Color; XBar.InvalidateVisual(); mix.Clear(); LBar.InvalidateVisual();
     }
     protected override void OnDpiChanged(DpiScale was, DpiScale now) { base.OnDpiChanged(was, now); Theme(); }
 

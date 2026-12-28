@@ -96,7 +96,7 @@ public sealed partial class SettingsWindow : Window
         ("透明 半透明", "不透明度"), ("主題 配色 顏色 背景", "底色"), ("主題 配色 顏色", "重點色"), ("縮放 放大 縮小 字太小 尺寸", "大小"), ("拖動 移動 固定", "鎖定位置"), ("置中 移動", "左右位置"), ("動畫 特效 果凍 q彈", "彈跳程度"), ("主題 外觀 配色 樣式 theme skin", "風格"), ("毛玻璃 透明 霓虹 淺色 深色 粉彩", "現成的風格"), ("背景 桌布 照片", "底圖"), ("背景 照片", "圖片"), ("字體 font", "字型"), ("陰影 光暈 霓虹", "外圍大小"), ("巨集 自動化 一鍵 macro", "按鈕"), ("自訂文字 格式", "膠囊文字"), ("高度 上面 距離", "離螢幕上緣"),
         ("延遲 速度 太敏感", "移上去多久才展開"), ("hover 自動展開", "滑鼠移上去就展開"), ("排序 順序 隱藏 分頁", "上方圖示"), ("靜音 封鎖 不要通知", "不要跳出來的程式"), ("溫度 過熱 顯卡 gpu", "顯示卡超過幾度"), ("電池 沒電", "電量低於多少"), ("剪貼簿 clipboard", "複製後跳出按鈕"),
         ("番茄鐘 pomodoro", "計時器"), ("音效 鈴聲 鈴 吵 ringtone", "聲音"), ("鈴聲 音效", "計時結束的聲音"), ("規則 條件 警報 通知我 監控", "自訂提醒"), ("mp3 鈴聲 自訂聲音", "自己的音效"), ("地點 縣市 氣溫", "城市"), ("勿擾 dnd", "Windows 自己的彈出通知"), ("熱鍵 hotkey 鍵盤 組合鍵", "快捷鍵"), ("資料夾 儲存位置 路徑", "存在哪裡"), ("瀏覽器 搜尋引擎", "快速搜尋"), ("語音 朗讀", "把回答唸出來"), ("ocr 辨識", "截圖抓文字"),
-        ("自動啟動 startup 開機", "開機自動啟動"), ("reset 重設 還原", "恢復預設值"), ("教學 說明 怎麼用", "新手教學"), ("ip 延遲", "Ping 哪裡"), ("ollama chatgpt openai 人工智慧", "用哪種 AI"), ("api key 密碼", "金鑰")
+        ("自動啟動 startup 開機", "開機自動啟動"), ("備份 匯出 搬家 換電腦 backup 還原 匯入", "存成一個檔案"), ("匯入 restore 復原", "用備份還原"), ("省電 筆電 battery", "用電池時放慢檢查"), ("reset 重設 還原", "恢復預設值"), ("教學 說明 怎麼用", "新手教學"), ("ip 延遲", "Ping 哪裡"), ("ollama chatgpt openai 人工智慧", "用哪種 AI"), ("api key 密碼", "金鑰")
     ];
     /// 把每一頁在背後排一次，記下有哪些項目。頁面怎麼寫就搜得到什麼，不用另外維護一份清單。
     List<Spot> Index()
@@ -322,8 +322,30 @@ public sealed partial class SettingsWindow : Window
         Head("程式"); Toggle("開機自動啟動", "", Tray.AutoStart, Tray.SetAutoStart);
         Toggle("記錄剪貼簿", "只放在記憶體，關掉程式就清空；釘選的會存檔", () => cfg.WatchClipboard, v => cfg.WatchClipboard = v);
         Toggle("檔案拖出去後從暫存區移除", "只是從清單拿掉，原本的檔案不會動", () => cfg.ShelfAutoRemove, v => cfg.ShelfAutoRemove = v);
+        Toggle("用電池時放慢檢查", "通知、下載、網路等檢查得少一點，比較省電。鎖定電腦時一定會放慢", () => cfg.CalmBattery, v => cfg.CalmBattery = v);
+        Head("備份", "設定、待辦、提醒、按鈕、情境、風格、筆記、統計都在裡面。線上 AI 的金鑰不會放進去"); Row("存成一個檔案", "換電腦或重灌前存一份", Button(Text("備份…"), SaveBackup, true)); Row("用備份還原", "會換掉現在的設定，換之前先自動留一份", Button(Text("還原…"), LoadBackup, true)); if (sayBackup != "") Note(sayBackup);
         Head("網路"); Input("Ping 哪裡", "1.1.1.1", () => cfg.PingHost, v => { cfg.PingHost = v == "" ? "1.1.1.1" : v; Apply(); });
         Head("重新開始"); Row("新手教學", "", Button(Text("再看一次"), island.StartGuide, true)); Row("恢復預設值", "待辦、提醒、捷徑、情境、按鈕、自訂提醒和自己存的風格會留著", Button(Text("恢復"), () => { if (MessageBox.Show(this, "要把所有設定恢復成預設值嗎？\n待辦、提醒、捷徑、情境、按鈕、自訂提醒和自己存的風格會留著。", "動態島", MessageBoxButton.OKCancel) == MessageBoxResult.OK) { cfg.Reset(); island.FillMacros(); island.BindHotkey(); island.VoiceIcon(); Apply(); Go(now); } }, true));
+    }
+
+    // ───────── 備份 ─────────
+    string sayBackup = "";
+    void SaveBackup()
+    {
+        var d = new Microsoft.Win32.SaveFileDialog { FileName = $"動態島備份 {DateTime.Now:yyyy-MM-dd}.zip", Filter = "動態島備份|*.zip" }; if (d.ShowDialog(this) != true) return;
+        try { Services.Backup.Save(d.FileName, cfg, island.Stats, island.Net, Settings.Dir, island.NotesFile); sayBackup = "備份好了：" + d.FileName; } catch (Services.FileToolException e) { sayBackup = e.Message + "。"; } Go(now);
+    }
+    void LoadBackup()
+    {
+        if (Pick("動態島備份|*.zip") is not { } f) return;
+        try
+        {
+            var p = Services.Backup.Open(f); var what = p.Tell == "" ? "裡面是設定，沒有待辦或提醒" : "裡面有" + p.Tell;
+            if (MessageBox.Show(this, $"要換成 {p.At:yyyy-MM-dd HH:mm} 的備份嗎？\n{what}{(p.Notes != null ? "，還有筆記" : "")}。\n\n現在的設定、待辦和筆記會被換掉，換之前會自動存一份。{(p.Settings.Macros.Count + p.Settings.Shortcuts.Count > 0 ? "\n按鈕和捷徑可以開程式，別人給的檔案請先確認信得過。" : "")}", "動態島", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+            var kept = Services.Backup.Restore(p, cfg, island.Stats, island.Net, Settings.Dir, island.NotesFile); island.Reloaded(); index = null; sayBackup = "還原好了。原本的存在：" + kept;
+        }
+        catch (Services.FileToolException e) { sayBackup = e.Message + "。"; }
+        Go("其他");
     }
 
     // ───────── 零件 ─────────
@@ -439,7 +461,7 @@ public sealed partial class SettingsWindow : Window
         Go("聲音"); Press("分頁：專注"); Check("上面的標籤換頁", now == "專注"); nav.Children.OfType<Button>().First(b => System.Windows.Automation.AutomationProperties.GetName(b) == "版面").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Check("左邊換組", GroupOf(now).Name == "版面"); nav.Children.OfType<Button>().First(b => System.Windows.Automation.AutomationProperties.GetName(b) == "提醒").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); Check("回到那組上次看的", now == "專注");
         Go("自訂提醒"); Press("記憶體太滿"); Check("加一條", cfg.Rules.Count == 1 && cfg.Rules[0].Limit == 90 && ruleOpen == cfg.Rules[0].Id); Find<CheckBox>("記憶體超過 90%").IsChecked = false; Check("關掉一條", !cfg.Rules[0].On); Press("程式關掉時"); Check("沒填完會說", cfg.Rules.Count == 2 && !cfg.Rules[1].Ready); Press("刪除這一條"); Check("刪一條", cfg.Rules.Count == 1); cfg.Rules = [];
         Go("頁面"); Press("捷徑往上"); Check("控制頁換順序", cfg.ControlOrder.IndexOf("Short") == 4 && cfg.ControlOrder.Count == 6); Press("排回原本的樣子"); Check("控制頁排回來", cfg.ControlOrder.Count == 0 && cfg.ControlHidden.Count == 0);
-        cfg.TabOrder = [Tab.Ai]; cfg.HiddenTabs = [Tab.Music, Tab.System]; Apply(); island.Open(null); Check("頁面順序", island.AllGroups()[0].Name == "AI" && island.ShownTabs == 8);
+        cfg.TabOrder = [Tab.Ai]; cfg.HiddenTabs = [Tab.Music, Tab.Songs, Tab.System]; Apply(); island.Open(null); Check("頁面順序", island.AllGroups()[0].Name == "AI" && island.ShownTabs == 8);
         cfg.Scale = 130; Apply(); await Task.Delay(600); Check("放大", Math.Abs(island.Width - 754) < 1); cfg.Scale = 100; Apply();
         return string.Join("\n", o);
     }
@@ -464,7 +486,7 @@ public sealed partial class SettingsWindow : Window
             double w = Width; Width = 400; await Task.Delay(200); Go("風格"); await Task.Delay(100); Shot("set-tiny"); Width = 760; await Task.Delay(200); Shot("set-wide"); Width = w; await Task.Delay(100);
         }
         if (Environment.GetEnvironmentVariable("DI_PART") == "pics") return; if (Environment.GetEnvironmentVariable("DI_PART") == "set") { string only; try { only = await Poke() + "\n" + await island.PokeControl() + "\n" + await island.PokeRules() + "\n" + await island.PokeStyle(dir); } catch (Exception e) { only = "失敗 " + e; } File.WriteAllText(Path.Combine(dir, "poke.txt"), only + "\n"); return; }
-        string r; try { r = await Poke() + "\n" + await island.Poke() + "\n" + await island.PokePlus() + "\n" + await island.PokeFiles() + "\n" + await island.PokeLink() + "\n" + await island.PokeScene() + "\n" + await island.PokeControl() + "\n" + await island.PokeRules() + "\n" + await island.PokeStyle(dir) + "\n" + await island.PokePin(dir); } catch (Exception e) { r = "失敗 " + e; }
+        string r; try { r = await Poke() + "\n" + await island.Poke() + "\n" + await island.PokePlus() + "\n" + await island.PokeFiles() + "\n" + await island.PokeLink() + "\n" + await island.PokeScene() + "\n" + await island.PokeControl() + "\n" + await island.PokeRules() + "\n" + await island.PokeStyle(dir) + "\n" + await island.PokePin(dir) + "\n" + await island.PokeSongs(); } catch (Exception e) { r = "失敗 " + e; }
         File.WriteAllText(Path.Combine(dir, "poke.txt"), r + "\n");
     }
 }

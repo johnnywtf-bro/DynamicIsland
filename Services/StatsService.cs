@@ -36,6 +36,9 @@ public sealed class StatsService
         catch (Exception e) { Log.Write("統計存不進去", e); }
     }
 
+    /// 換成備份裡的。
+    public void Take(SortedDictionary<string, Day> days) { Days = days; dirty = true; Save(); }
+
     IEnumerable<Day> Last(int n) => Enumerable.Range(0, n).Select(i => Days.GetValueOrDefault(Key(DateTime.Today.AddDays(i - n + 1))) ?? new Day());
     public double Focus(int n) => Last(n).Sum(d => d.Focus);
     public double Play(int n) => Last(n).Sum(d => d.Games.Values.Sum());
